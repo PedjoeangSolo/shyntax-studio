@@ -21,11 +21,11 @@ results = []
 W, H = 2400, 1080
 
 # Relative tap points measured on the launch screenshot (2400x1080).
-TABS = {"Edit": 0.752, "Mix": 0.804, "Piano": 0.856,
-        "Drums": 0.908, "Library": 0.958, "FX": 0.985}
-TAB_Y = 0.125
-PLAY = (0.365, 0.125)
-STOP = (0.321, 0.125)
+TABS = {"Edit": 0.723, "Mix": 0.773, "Piano": 0.827,
+        "Drums": 0.879, "Library": 0.935, "FX": 0.973}
+TAB_Y = 0.067
+PLAY = (0.365, 0.067)
+STOP = (0.321, 0.067)
 
 
 def adb(*args):
@@ -108,14 +108,14 @@ def main():
     # refined from the 05-tab-library screenshot of the previous run.
     tap_rel(TABS["Library"], TAB_Y, label="tab Library")
     screenshot("08-library")
-    tap_rel(0.42, 0.20, wait=3, label="demo button (est.)")
+    tap_rel(0.42, 0.27, wait=3, label="demo button (est.)")
     h_demo = screenshot("09-demo-dimuat")
     step("load-demo", bool(h_demo) and bool(app_pid()))
     tap_rel(*PLAY, wait=4, label="Play demo")
     screenshot("10-demo-playing")
     tap_rel(*STOP, wait=1, label="Stop")
     tap_rel(TABS["Library"], TAB_Y, label="tab Library")
-    tap_rel(0.20, 0.45, wait=2, label="sample card (est.)")
+    tap_rel(0.20, 0.50, wait=2, label="sample card (est.)")
     screenshot("11-preview-sample")
     step("preview-sample", bool(app_pid()))
 
