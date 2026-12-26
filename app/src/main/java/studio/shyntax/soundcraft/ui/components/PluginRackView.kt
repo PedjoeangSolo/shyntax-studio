@@ -36,7 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import studio.shyntax.soundcraft.model.EffectType
+import studio.shyntax.soundcraft.model.FxChainPreset
 import studio.shyntax.soundcraft.model.PluginInsert
+import studio.shyntax.soundcraft.model.PresetLibrary
 import studio.shyntax.soundcraft.model.Session
 import studio.shyntax.soundcraft.model.Track
 import studio.shyntax.soundcraft.model.effectParamSpecs
@@ -50,7 +52,8 @@ fun PluginRackView(
     onAddInsert: (String, EffectType) -> Unit,
     onRemoveInsert: (String, String) -> Unit,
     onToggleBypass: (String, String) -> Unit,
-    onUpdateParam: (String, String, String, Float) -> Unit
+    onUpdateParam: (String, String, String, Float) -> Unit,
+    onApplyPreset: (String, FxChainPreset) -> Unit
 ) {
     val track = selectedTrack ?: session.tracks.firstOrNull() ?: return
     val accent = Color(track.colorHex)
@@ -108,6 +111,38 @@ fun PluginRackView(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = StudioColors.Teal, modifier = Modifier.size(12.dp))
                     Text(fxType.label, color = StudioColors.Teal, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+
+        // One-tap FX Chain Presets bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(StudioColors.BgSurface)
+                .border(1.dp, StudioColors.Border, RoundedCornerShape(8.dp))
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("PRESETS:", color = StudioColors.SoloAmber, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            PresetLibrary.fxChainPresets.forEach { preset ->
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(StudioColors.BgElevated)
+                        .border(1.dp, StudioColors.SoloAmber.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                        .clickable { onApplyPreset(track.id, preset) }
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "${preset.name} · ${preset.category}",
+                        color = StudioColors.TextPrimary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }

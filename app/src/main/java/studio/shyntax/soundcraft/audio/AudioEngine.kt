@@ -51,6 +51,7 @@ private sealed interface LiveEvent {
     data class NoteOn(val trackId: String, val pitch: Int, val preset: SynthPreset, val velocity: Int) : LiveEvent
     data class NoteOff(val trackId: String, val pitch: Int) : LiveEvent
     data class DrumHit(val pad: DrumPadInfo, val velocity: Float) : LiveEvent
+    data class PreviewAudio(val samples: FloatArray) : LiveEvent
 }
 
 class AudioEngine(private val sampleRate: Int = 44100) {
@@ -133,6 +134,13 @@ class AudioEngine(private val sampleRate: Int = 44100) {
         val file = File(path)
         if (!file.exists()) return
         WavUtils.readWavMono(file)?.let { audioCache[path] = it }
+    }
+
+    fun previewWavFile(file: File) {
+        val decoded = audioCache[file.absolutePath] ?: WavUtils.readWavMono(file)?.also {
+            audioCache[file.absolutePath] = it
+        } ?: return
+        liveEvents.add(LiveEvent.PreviewAudio(decoded.monoSamples))
     }
 
     @SuppressLint("MissingPermission")
@@ -266,6 +274,8 @@ class AudioEngine(private val sampleRate: Int = 44100) {
         var wasPlaying = false
         var lastMetronomeBeat = -1
         var meterTick = 0
+        var previewBuf: FloatArray? = null
+        var previewPos = 0
 
         audioTrack.play()
 
@@ -274,7 +284,7 @@ class AudioEngine(private val sampleRate: Int = 44100) {
                 val session = sessionRef.get()
                 val isNowPlaying = playing.get()
 
-                // Process live UI triggers (piano keys, drum pads)
+                // Process live UI triggers (piano keys, drum pads, library preview)
                 while (true) {
                     val ev = liveEvents.poll() ?: break
                     when (ev) {
@@ -284,6 +294,10 @@ class AudioEngine(private val sampleRate: Int = 44100) {
                         )
                         is LiveEvent.NoteOff -> synthPool.releaseNote(ev.trackId, ev.pitch)
                         is LiveEvent.DrumHit -> drumPool.trigger(ev.pad, ev.velocity)
+                        is LiveEvent.PreviewAudio -> {
+                            previewBuf = ev.samples
+                            previewPos = 0
+                        }
                     }
                 }
 
@@ -398,6 +412,19 @@ class AudioEngine(private val sampleRate: Int = 44100) {
 
                 // Metronome
                 metro.render(mixL, mixR, blockSize)
+
+                // Library audition preview
+                previewBuf?.let { buf ->
+                    for (i in 0 until blockSize) {
+                        if (previewPos >= buf.size) {
+                            previewBuf = null
+                            break
+                        }
+                        val s = buf[previewPos++] * 0.85f
+                        mixL[i] += s
+                        mixR[i] += s
+                    }
+                }
 
                 val masterGain = if (session.masterMuted) 0f else dbToLinear(session.masterVolumeDb)
                 var mPeakL = 0f

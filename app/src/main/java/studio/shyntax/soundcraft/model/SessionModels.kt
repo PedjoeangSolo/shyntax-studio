@@ -14,7 +14,12 @@ enum class SynthPreset(val label: String) {
     WARM_PAD("Warm Pad"),
     SUB_BASS("Sub Bass"),
     PLUCK("Pluck"),
-    FM_BELL("Bell")
+    FM_BELL("Bell"),
+    ANALOG_BRASS("Brass"),
+    LUSH_STRINGS("Strings"),
+    DEEP_808("808 Sub"),
+    LOFI_KEYS("Lo-Fi Keys"),
+    RETRO_SQUARE("Retro Sqr")
 }
 
 enum class EffectType(val label: String) {
@@ -43,6 +48,7 @@ enum class WorkspaceTab(val label: String) {
     MIX("Mix"),
     PIANO("Piano"),
     DRUMS("Drums"),
+    LIBRARY("Library"),
     FX("FX")
 }
 
@@ -537,6 +543,180 @@ object DemoSessionFactory {
                 )
             ),
             markers = listOf(Marker(name = "Start", beat = 0f))
+        )
+    }
+
+    fun createLoFiDemo(): Session {
+        val lofiBeat = DrumPattern.fromRows(
+            mapOf(
+                DrumPadInfo.KICK.index to listOf(0, 6, 10),
+                DrumPadInfo.SNARE.index to listOf(4, 12),
+                DrumPadInfo.CLOSED_HAT.index to listOf(0, 2, 4, 6, 8, 10, 12, 14),
+                DrumPadInfo.OPEN_HAT.index to listOf(14)
+            )
+        )
+        val drumTrack = Track(
+            id = "lofi-drums",
+            name = "Lo-Fi Drums",
+            type = TrackType.DRUM,
+            colorHex = TrackPalette.colors[1],
+            volumeDb = -2.5f,
+            sendReverb = 0.2f,
+            inserts = PresetLibrary.fxChainPresets.first { it.id == "fx-lofi-tape" }.inserts,
+            clips = listOf(
+                Clip(id = "lofi-d1", name = "Dusty Beat", startBeat = 0f, lengthBeats = 16f, colorHex = TrackPalette.colors[1], drumPattern = lofiBeat)
+            )
+        )
+        val keysNotes = listOf(
+            // Dm9
+            MidiNote(pitch = 62, startBeat = 0f, durationBeats = 3.7f, velocity = 76),
+            MidiNote(pitch = 65, startBeat = 0f, durationBeats = 3.7f, velocity = 72),
+            MidiNote(pitch = 69, startBeat = 0f, durationBeats = 3.7f, velocity = 74),
+            MidiNote(pitch = 72, startBeat = 0f, durationBeats = 3.7f, velocity = 68),
+            // G13
+            MidiNote(pitch = 59, startBeat = 4f, durationBeats = 3.7f, velocity = 76),
+            MidiNote(pitch = 65, startBeat = 4f, durationBeats = 3.7f, velocity = 72),
+            MidiNote(pitch = 69, startBeat = 4f, durationBeats = 3.7f, velocity = 70),
+            MidiNote(pitch = 74, startBeat = 4f, durationBeats = 3.7f, velocity = 68),
+            // Cmaj9
+            MidiNote(pitch = 60, startBeat = 8f, durationBeats = 3.7f, velocity = 76),
+            MidiNote(pitch = 64, startBeat = 8f, durationBeats = 3.7f, velocity = 72),
+            MidiNote(pitch = 67, startBeat = 8f, durationBeats = 3.7f, velocity = 70),
+            MidiNote(pitch = 71, startBeat = 8f, durationBeats = 3.7f, velocity = 68),
+            // A7
+            MidiNote(pitch = 57, startBeat = 12f, durationBeats = 3.7f, velocity = 74),
+            MidiNote(pitch = 61, startBeat = 12f, durationBeats = 3.7f, velocity = 70),
+            MidiNote(pitch = 64, startBeat = 12f, durationBeats = 3.7f, velocity = 72),
+            MidiNote(pitch = 67, startBeat = 12f, durationBeats = 3.7f, velocity = 68)
+        )
+        val keysTrack = Track(
+            id = "lofi-keys",
+            name = "Lo-Fi Keys",
+            type = TrackType.INSTRUMENT,
+            colorHex = TrackPalette.colors[0],
+            volumeDb = -5.5f,
+            synthPreset = SynthPreset.LOFI_KEYS,
+            sendReverb = 0.4f,
+            inserts = PresetLibrary.fxChainPresets.first { it.id == "fx-dreamy-space" }.inserts,
+            clips = listOf(
+                Clip(id = "lofi-k1", name = "Jazz Chords", startBeat = 0f, lengthBeats = 16f, colorHex = TrackPalette.colors[0], notes = keysNotes)
+            )
+        )
+        val bassNotes = listOf(
+            MidiNote(pitch = 38, startBeat = 0f, durationBeats = 3.0f, velocity = 96),
+            MidiNote(pitch = 43, startBeat = 4f, durationBeats = 3.0f, velocity = 94),
+            MidiNote(pitch = 36, startBeat = 8f, durationBeats = 3.0f, velocity = 96),
+            MidiNote(pitch = 33, startBeat = 12f, durationBeats = 3.0f, velocity = 92)
+        )
+        val bassTrack = Track(
+            id = "lofi-bass",
+            name = "Deep 808",
+            type = TrackType.INSTRUMENT,
+            colorHex = TrackPalette.colors[3],
+            volumeDb = -4.0f,
+            synthPreset = SynthPreset.DEEP_808,
+            inserts = PresetLibrary.fxChainPresets.first { it.id == "fx-warm-bass" }.inserts,
+            clips = listOf(
+                Clip(id = "lofi-b1", name = "Sub Roots", startBeat = 0f, lengthBeats = 16f, colorHex = TrackPalette.colors[3], notes = bassNotes)
+            )
+        )
+        return Session(
+            name = "Jakarta Lo-Fi",
+            bpm = 85f,
+            loopEnabled = true,
+            loopStartBeat = 0f,
+            loopEndBeat = 16f,
+            lengthBeats = 24f,
+            masterVolumeDb = -1.5f,
+            tracks = listOf(drumTrack, keysTrack, bassTrack),
+            markers = listOf(
+                Marker(name = "Intro", beat = 0f, colorHex = 0xFF2BB6A3),
+                Marker(name = "Chill Loop", beat = 8f, colorHex = 0xFFF5A623)
+            )
+        )
+    }
+
+    fun createHouseDemo(): Session {
+        val houseBeat = DrumPattern.fromRows(
+            mapOf(
+                DrumPadInfo.KICK.index to listOf(0, 4, 8, 12),
+                DrumPadInfo.SNARE.index to listOf(4, 12),
+                DrumPadInfo.CLAP.index to listOf(4, 12),
+                DrumPadInfo.CLOSED_HAT.index to listOf(0, 2, 4, 6, 8, 10, 12, 14),
+                DrumPadInfo.OPEN_HAT.index to listOf(2, 6, 10, 14),
+                DrumPadInfo.CRASH.index to listOf(0)
+            )
+        )
+        val drumTrack = Track(
+            id = "house-drums",
+            name = "House Drums",
+            type = TrackType.DRUM,
+            colorHex = TrackPalette.colors[1],
+            volumeDb = -1.5f,
+            inserts = PresetLibrary.fxChainPresets.first { it.id == "fx-punchy-drums" }.inserts,
+            clips = listOf(
+                Clip(id = "house-d1", name = "4-on-the-Floor", startBeat = 0f, lengthBeats = 16f, colorHex = TrackPalette.colors[1], drumPattern = houseBeat)
+            )
+        )
+        val bassNotes = listOf(
+            MidiNote(pitch = 45, startBeat = 0.5f, durationBeats = 0.45f, velocity = 112),
+            MidiNote(pitch = 45, startBeat = 1.5f, durationBeats = 0.45f, velocity = 104),
+            MidiNote(pitch = 48, startBeat = 2.5f, durationBeats = 0.45f, velocity = 110),
+            MidiNote(pitch = 45, startBeat = 3.5f, durationBeats = 0.45f, velocity = 108),
+            MidiNote(pitch = 41, startBeat = 4.5f, durationBeats = 0.45f, velocity = 112),
+            MidiNote(pitch = 41, startBeat = 5.5f, durationBeats = 0.45f, velocity = 104),
+            MidiNote(pitch = 43, startBeat = 6.5f, durationBeats = 0.45f, velocity = 110),
+            MidiNote(pitch = 43, startBeat = 7.5f, durationBeats = 0.45f, velocity = 108)
+        ).let { bar -> bar + bar.map { it.copy(id = java.util.UUID.randomUUID().toString(), startBeat = it.startBeat + 8f) } }
+        val bassTrack = Track(
+            id = "house-bass",
+            name = "Punch Bass",
+            type = TrackType.INSTRUMENT,
+            colorHex = TrackPalette.colors[3],
+            volumeDb = -3.0f,
+            synthPreset = SynthPreset.SUB_BASS,
+            inserts = PresetLibrary.fxChainPresets.first { it.id == "fx-warm-bass" }.inserts,
+            clips = listOf(
+                Clip(id = "house-b1", name = "Offbeat Bass", startBeat = 0f, lengthBeats = 16f, colorHex = TrackPalette.colors[3], notes = bassNotes)
+            )
+        )
+        val brassNotes = listOf(
+            MidiNote(pitch = 69, startBeat = 0f, durationBeats = 0.7f, velocity = 98),
+            MidiNote(pitch = 72, startBeat = 0f, durationBeats = 0.7f, velocity = 94),
+            MidiNote(pitch = 76, startBeat = 0f, durationBeats = 0.7f, velocity = 96),
+            MidiNote(pitch = 69, startBeat = 1.5f, durationBeats = 0.5f, velocity = 90),
+            MidiNote(pitch = 72, startBeat = 1.5f, durationBeats = 0.5f, velocity = 88),
+            MidiNote(pitch = 76, startBeat = 1.5f, durationBeats = 0.5f, velocity = 90),
+            MidiNote(pitch = 65, startBeat = 4f, durationBeats = 0.7f, velocity = 98),
+            MidiNote(pitch = 69, startBeat = 4f, durationBeats = 0.7f, velocity = 94),
+            MidiNote(pitch = 72, startBeat = 4f, durationBeats = 0.7f, velocity = 96)
+        ).let { bar -> bar + bar.map { it.copy(id = java.util.UUID.randomUUID().toString(), startBeat = it.startBeat + 8f) } }
+        val brassTrack = Track(
+            id = "house-brass",
+            name = "Analog Brass",
+            type = TrackType.INSTRUMENT,
+            colorHex = TrackPalette.colors[2],
+            volumeDb = -6.0f,
+            synthPreset = SynthPreset.ANALOG_BRASS,
+            sendReverb = 0.35f,
+            inserts = PresetLibrary.fxChainPresets.first { it.id == "fx-dreamy-space" }.inserts,
+            clips = listOf(
+                Clip(id = "house-br1", name = "Stab Chords", startBeat = 0f, lengthBeats = 16f, colorHex = TrackPalette.colors[2], notes = brassNotes)
+            )
+        )
+        return Session(
+            name = "Club House 124",
+            bpm = 124f,
+            loopEnabled = true,
+            loopStartBeat = 0f,
+            loopEndBeat = 16f,
+            lengthBeats = 24f,
+            masterVolumeDb = -1.5f,
+            tracks = listOf(drumTrack, bassTrack, brassTrack),
+            markers = listOf(
+                Marker(name = "Build", beat = 0f, colorHex = 0xFFF5A623),
+                Marker(name = "Drop", beat = 8f, colorHex = 0xFFE5484D)
+            )
         )
     }
 }

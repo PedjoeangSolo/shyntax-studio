@@ -17,6 +17,8 @@ import studio.shyntax.soundcraft.audio.AudioEngine
 import studio.shyntax.soundcraft.audio.BounceReport
 import studio.shyntax.soundcraft.audio.MeterSnapshot
 import studio.shyntax.soundcraft.audio.WavUtils
+import studio.shyntax.soundcraft.data.AudioLibraryItem
+import studio.shyntax.soundcraft.data.AudioLibraryRepository
 import studio.shyntax.soundcraft.data.SavedSessionInfo
 import studio.shyntax.soundcraft.data.SessionRepository
 import studio.shyntax.soundcraft.model.Clip
@@ -26,6 +28,7 @@ import studio.shyntax.soundcraft.model.DrumPattern
 import studio.shyntax.soundcraft.model.EditMode
 import studio.shyntax.soundcraft.model.EditTool
 import studio.shyntax.soundcraft.model.EffectType
+import studio.shyntax.soundcraft.model.FxChainPreset
 import studio.shyntax.soundcraft.model.Marker
 import studio.shyntax.soundcraft.model.MidiNote
 import studio.shyntax.soundcraft.model.PluginInsert
@@ -54,6 +57,7 @@ data class DawUiState(
     val showBounceDialog: Boolean = false,
     val showTempoDialog: Boolean = false,
     val savedSessions: List<SavedSessionInfo> = emptyList(),
+    val libraryItems: List<AudioLibraryItem> = emptyList(),
     val isBouncing: Boolean = false,
     val bounceReport: BounceReport? = null,
     val statusMessage: String? = null
@@ -61,6 +65,7 @@ data class DawUiState(
 
 class DawViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = SessionRepository(application)
+    private val libraryRepo = AudioLibraryRepository(application)
     val audioEngine = AudioEngine(44100)
 
     private val undoStack = ArrayDeque<Session>()
@@ -83,6 +88,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
         audioEngine.updateSession(initialSession)
         audioEngine.start()
         refreshSavedSessions()
+        _uiState.update { it.copy(libraryItems = libraryRepo.loadCatalog()) }
     }
 
     override fun onCleared() {
@@ -526,6 +532,84 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
             t.copy(inserts = t.inserts.map { ins ->
                 if (ins.id == insertId) ins.copy(params = ins.params + (key to value)) else ins
             })
+        }
+    }
+
+    fun applyFxPreset(trackId: String, preset: FxChainPreset) {
+        val fresh = preset.inserts.map {
+            it.copy(id = java.util.UUID.randomUUID().toString())
+        }
+        updateTrack(trackId, recordUndo = true) { it.copy(inserts = fresh) }
+        showStatus("Preset FX '${preset.name}' diterapkan")
+    }
+
+    // Built-in Audio Library
+    fun previewLibraryItem(item: AudioLibraryItem) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val file = libraryRepo.materializeToFile(item) ?: return@launch
+            audioEngine.previewWavFile(file)
+        }
+    }
+
+    fun insertLibraryItemToTimeline(item: AudioLibraryItem) {
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) { libraryRepo.materializeToFile(item) } ?: run {
+                showStatus("Gagal memuat sample '${item.name}'")
+                return@launch
+            }
+            val decoded = withContext(Dispatchers.IO) { WavUtils.readWavMono(file) } ?: return@launch
+            audioEngine.registerAudioFile(file.absolutePath)
+            val s = _uiState.value.session
+            val peaks = WavUtils.computePeaks(decoded.monoSamples, 96)
+            val durSec = decoded.monoSamples.size.toFloat() / decoded.sampleRate.toFloat()
+            val lenBeats = ((durSec / 60f) * s.bpm).coerceAtLeast(0.5f)
+            val targetBeat = audioEngine.getPlayheadBeat()
+            val audioTrack = s.tracks.firstOrNull { it.id == _uiState.value.selectedTrackId && it.type == TrackType.AUDIO }
+                ?: s.tracks.firstOrNull { it.type == TrackType.AUDIO }
+
+            val newClip = Clip(
+                name = item.name,
+                startBeat = targetBeat,
+                lengthBeats = lenBeats,
+                colorHex = audioTrack?.colorHex ?: TrackPalette.colors[4],
+                audioFilePath = file.absolutePath,
+                waveformPeaks = peaks
+            )
+            if (audioTrack != null) {
+                val newLen = maxOf(s.lengthBeats, targetBeat + lenBeats + 4f)
+                val updated = s.tracks.map { if (it.id == audioTrack.id) it.copy(clips = it.clips + newClip) else it }
+                commitSession(s.copy(tracks = updated, lengthBeats = newLen))
+                _uiState.update { it.copy(selectedTrackId = audioTrack.id, selectedClipId = newClip.id, statusMessage = "'${item.name}' ditambahkan ke ${audioTrack.name}") }
+            } else {
+                val created = Track(
+                    name = item.category,
+                    type = TrackType.AUDIO,
+                    colorHex = TrackPalette.colors[4],
+                    clips = listOf(newClip)
+                )
+                commitSession(s.copy(tracks = s.tracks + created))
+                _uiState.update { it.copy(selectedTrackId = created.id, selectedClipId = newClip.id, statusMessage = "'${item.name}' ditambahkan ke track baru") }
+            }
+        }
+    }
+
+    fun loadDemoById(id: String) {
+        val s = when (id) {
+            "lofi" -> DemoSessionFactory.createLoFiDemo()
+            "house" -> DemoSessionFactory.createHouseDemo()
+            else -> DemoSessionFactory.create()
+        }
+        undoStack.clear(); redoStack.clear()
+        audioEngine.pause(); audioEngine.seekTo(0f)
+        commitSession(s, recordUndo = false)
+        _uiState.update {
+            it.copy(
+                isPlaying = false,
+                selectedTrackId = s.tracks.firstOrNull { t -> t.type == TrackType.INSTRUMENT }?.id ?: s.tracks.firstOrNull()?.id,
+                selectedClipId = s.tracks.firstOrNull { t -> t.type == TrackType.INSTRUMENT }?.clips?.firstOrNull()?.id,
+                showSessionDialog = false,
+                statusMessage = "Demo '${s.name}' dimuat (${s.bpm.toInt()} BPM)"
+            )
         }
     }
 

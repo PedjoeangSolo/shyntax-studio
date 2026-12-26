@@ -93,11 +93,10 @@ fun TransportBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(StudioColors.Teal)
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(id = studio.shyntax.soundcraft.R.drawable.ic_soundcraft_mark),
+                    contentDescription = "SoundCraft",
+                    modifier = Modifier.size(22.dp)
                 )
                 Column(modifier = Modifier.width(96.dp)) {
                     Text(

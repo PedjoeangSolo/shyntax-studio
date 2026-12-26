@@ -1,0 +1,258 @@
+{
+  "schema": "soundcraft.audio-library/v1",
+  "name": "SoundCraft Core Library",
+  "sampleRate": 44100,
+  "channels": 1,
+  "format": "PCM_16",
+  "license": "CC0 / Original Synthesized",
+  "items": [
+    {
+      "id": "kick_punch",
+      "name": "Punch Kick",
+      "category": "Drums",
+      "path": "samples/drums/kick_punch.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.42,
+      "tags": [
+        "kick",
+        "punch",
+        "edm"
+      ]
+    },
+    {
+      "id": "kick_808",
+      "name": "Deep 808 Kick",
+      "category": "Drums",
+      "path": "samples/drums/kick_808.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.65,
+      "tags": [
+        "kick",
+        "808",
+        "trap",
+        "sub"
+      ]
+    },
+    {
+      "id": "snare_tight",
+      "name": "Tight Snare",
+      "category": "Drums",
+      "path": "samples/drums/snare_tight.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.24,
+      "tags": [
+        "snare",
+        "tight",
+        "pop"
+      ]
+    },
+    {
+      "id": "snare_lofi",
+      "name": "Lo-Fi Snare",
+      "category": "Drums",
+      "path": "samples/drums/snare_lofi.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.28,
+      "tags": [
+        "snare",
+        "lofi",
+        "chill"
+      ]
+    },
+    {
+      "id": "clap_crisp",
+      "name": "Crisp Clap",
+      "category": "Drums",
+      "path": "samples/drums/clap_crisp.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.24,
+      "tags": [
+        "clap",
+        "house",
+        "pop"
+      ]
+    },
+    {
+      "id": "hihat_closed",
+      "name": "Closed Hi-Hat",
+      "category": "Drums",
+      "path": "samples/drums/hihat_closed.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.07,
+      "tags": [
+        "hihat",
+        "closed"
+      ]
+    },
+    {
+      "id": "hihat_open",
+      "name": "Open Hi-Hat",
+      "category": "Drums",
+      "path": "samples/drums/hihat_open.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.32,
+      "tags": [
+        "hihat",
+        "open"
+      ]
+    },
+    {
+      "id": "tom_low",
+      "name": "Low Tom",
+      "category": "Drums",
+      "path": "samples/drums/tom_low.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.34,
+      "tags": [
+        "tom",
+        "perc"
+      ]
+    },
+    {
+      "id": "crash_bright",
+      "name": "Bright Crash",
+      "category": "Drums",
+      "path": "samples/drums/crash_bright.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 1.1,
+      "tags": [
+        "crash",
+        "cymbal"
+      ]
+    },
+    {
+      "id": "inst_sub_bass",
+      "name": "Sub Bass (C2)",
+      "category": "Instruments",
+      "path": "samples/instruments/bass_sub_c2.wav",
+      "bpm": null,
+      "key": "C2",
+      "durationSec": 1.0,
+      "tags": [
+        "bass",
+        "sub"
+      ]
+    },
+    {
+      "id": "inst_epiano",
+      "name": "Electric Piano (C4)",
+      "category": "Instruments",
+      "path": "samples/instruments/epiano_c4.wav",
+      "bpm": null,
+      "key": "C4",
+      "durationSec": 1.1,
+      "tags": [
+        "keys",
+        "ep",
+        "chill"
+      ]
+    },
+    {
+      "id": "inst_warm_pad",
+      "name": "Warm Pad (C4)",
+      "category": "Instruments",
+      "path": "samples/instruments/pad_warm_c4.wav",
+      "bpm": null,
+      "key": "C4",
+      "durationSec": 1.4,
+      "tags": [
+        "pad",
+        "ambient"
+      ]
+    },
+    {
+      "id": "inst_pluck",
+      "name": "Synth Pluck (C4)",
+      "category": "Instruments",
+      "path": "samples/instruments/pluck_c4.wav",
+      "bpm": null,
+      "key": "C4",
+      "durationSec": 0.75,
+      "tags": [
+        "pluck",
+        "lead"
+      ]
+    },
+    {
+      "id": "inst_bell",
+      "name": "FM Bell (C5)",
+      "category": "Instruments",
+      "path": "samples/instruments/bell_c5.wav",
+      "bpm": null,
+      "key": "C5",
+      "durationSec": 1.1,
+      "tags": [
+        "bell",
+        "fm"
+      ]
+    },
+    {
+      "id": "loop_house_120",
+      "name": "House Groove 120",
+      "category": "Loops",
+      "path": "loops/loop_house_120.wav",
+      "bpm": 120,
+      "key": null,
+      "durationSec": 4.0,
+      "tags": [
+        "loop",
+        "house",
+        "drums",
+        "120bpm"
+      ]
+    },
+    {
+      "id": "loop_lofi_85",
+      "name": "Jakarta Lo-Fi 85",
+      "category": "Loops",
+      "path": "loops/loop_lofi_85.wav",
+      "bpm": 85,
+      "key": null,
+      "durationSec": 5.65,
+      "tags": [
+        "loop",
+        "lofi",
+        "chill",
+        "85bpm"
+      ]
+    },
+    {
+      "id": "loop_synth_arp_120",
+      "name": "Night Arp Am 120",
+      "category": "Loops",
+      "path": "loops/loop_synth_arp_120.wav",
+      "bpm": 120,
+      "key": "Am",
+      "durationSec": 4.0,
+      "tags": [
+        "loop",
+        "synth",
+        "arp",
+        "120bpm"
+      ]
+    },
+    {
+      "id": "loop_bass_120",
+      "name": "Sub Bassline Am 120",
+      "category": "Loops",
+      "path": "loops/loop_bass_120.wav",
+      "bpm": 120,
+      "key": "Am",
+      "durationSec": 4.0,
+      "tags": [
+        "loop",
+        "bass",
+        "120bpm"
+      ]
+    }
+  ]
+}

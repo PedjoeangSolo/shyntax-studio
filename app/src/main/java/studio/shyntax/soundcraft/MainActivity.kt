@@ -37,6 +37,7 @@ import studio.shyntax.soundcraft.ui.DawViewModel
 import studio.shyntax.soundcraft.ui.components.BounceDialog
 import studio.shyntax.soundcraft.ui.components.DrumSequencerView
 import studio.shyntax.soundcraft.ui.components.EditWindow
+import studio.shyntax.soundcraft.ui.components.LibraryBrowserView
 import studio.shyntax.soundcraft.ui.components.MixWindow
 import studio.shyntax.soundcraft.ui.components.NewTrackDialog
 import studio.shyntax.soundcraft.ui.components.PianoRollView
@@ -213,6 +214,13 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
                         onTriggerPad = { vm.triggerDrumPad(it) }
                     )
 
+                    WorkspaceTab.LIBRARY -> LibraryBrowserView(
+                        items = state.libraryItems,
+                        onPreview = { vm.previewLibraryItem(it) },
+                        onInsertToTimeline = { vm.insertLibraryItemToTimeline(it) },
+                        onLoadDemo = { vm.loadDemoById(it) }
+                    )
+
                     WorkspaceTab.FX -> PluginRackView(
                         session = state.session,
                         selectedTrack = selectedTrack,
@@ -220,7 +228,8 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
                         onAddInsert = { tid, type -> vm.addInsert(tid, type) },
                         onRemoveInsert = { tid, insId -> vm.removeInsert(tid, insId) },
                         onToggleBypass = { tid, insId -> vm.toggleInsertBypass(tid, insId) },
-                        onUpdateParam = { tid, insId, k, v -> vm.updateInsertParam(tid, insId, k, v) }
+                        onUpdateParam = { tid, insId, k, v -> vm.updateInsertParam(tid, insId, k, v) },
+                        onApplyPreset = { tid, preset -> vm.applyFxPreset(tid, preset) }
                     )
                 }
             }

@@ -147,6 +147,32 @@ class SynthVoicePool(private val sampleRate: Float, maxVoices: Int = 24) {
                         val mod = sin(2.0 * PI * p2) * (1.8 * v.env)
                         sin(2.0 * PI * p1 + mod).toFloat()
                     }
+                    SynthPreset.ANALOG_BRASS -> {
+                        val saw1 = (2.0 * p1 - 1.0).toFloat()
+                        val saw2 = (2.0 * ((p2 * 1.008) % 1.0) - 1.0).toFloat()
+                        (saw1 + saw2) * 0.44f
+                    }
+                    SynthPreset.LUSH_STRINGS -> {
+                        val saw1 = (2.0 * p1 - 1.0).toFloat()
+                        val saw2 = (2.0 * p2 - 1.0).toFloat()
+                        val sub = sin(2.0 * PI * p1 * 0.5).toFloat()
+                        (saw1 * 0.34f + saw2 * 0.34f + sub * 0.22f)
+                    }
+                    SynthPreset.DEEP_808 -> {
+                        val sine = sin(2.0 * PI * p1).toFloat()
+                        val harm = sin(4.0 * PI * p1).toFloat() * 0.16f
+                        (sine + harm) * 0.9f
+                    }
+                    SynthPreset.LOFI_KEYS -> {
+                        val sine = sin(2.0 * PI * p1).toFloat()
+                        val tri = (4.0 * abs(p2 - 0.5) - 1.0).toFloat()
+                        sine * 0.65f + tri * 0.35f
+                    }
+                    SynthPreset.RETRO_SQUARE -> {
+                        val sq1 = if (p1 < 0.5) 1f else -1f
+                        val sq2 = if (p2 < 0.25) 1f else -1f
+                        sq1 * 0.55f + sq2 * 0.28f
+                    }
                 }
 
                 // Simple one-pole low-pass filter modulated by envelope
@@ -178,6 +204,11 @@ class SynthVoicePool(private val sampleRate: Float, maxVoices: Int = 24) {
         SynthPreset.SUB_BASS -> PresetParams(0.006f, 0.12f, 0.75f, 0.14f, 0.36f, 0.22f)
         SynthPreset.PLUCK -> PresetParams(0.004f, 0.18f, 0.12f, 0.24f, 0.32f, 0.55f)
         SynthPreset.FM_BELL -> PresetParams(0.003f, 0.55f, 0.08f, 0.60f, 0.26f, 0.70f)
+        SynthPreset.ANALOG_BRASS -> PresetParams(0.045f, 0.18f, 0.68f, 0.25f, 0.24f, 0.38f)
+        SynthPreset.LUSH_STRINGS -> PresetParams(0.36f, 0.50f, 0.78f, 0.72f, 0.17f, 0.20f)
+        SynthPreset.DEEP_808 -> PresetParams(0.004f, 0.38f, 0.55f, 0.35f, 0.40f, 0.18f)
+        SynthPreset.LOFI_KEYS -> PresetParams(0.012f, 0.32f, 0.42f, 0.36f, 0.28f, 0.26f)
+        SynthPreset.RETRO_SQUARE -> PresetParams(0.005f, 0.16f, 0.48f, 0.14f, 0.23f, 0.42f)
     }
 }
 
