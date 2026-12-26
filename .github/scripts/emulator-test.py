@@ -63,6 +63,11 @@ def main():
     r = adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk")
     step("install", "Success" in r.stdout)
     adb("shell", "pm", "grant", PKG, "android.permission.RECORD_AUDIO")
+    # Suppress Android's immersive "Viewing full screen" confirmation and
+    # lock landscape so tap coordinates match the screenshot orientation.
+    adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+    adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+    adb("shell", "settings", "put", "system", "user_rotation", "1")
     adb("logcat", "-c")
     adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
     time.sleep(8)
