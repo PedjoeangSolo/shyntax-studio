@@ -21,8 +21,8 @@ results = []
 W, H = 2400, 1080
 
 # Relative tap points measured on the launch screenshot (2400x1080).
-TABS = {"Edit": 0.706, "Mix": 0.746, "Piano": 0.804,
-        "Drums": 0.867, "Library": 0.929, "FX": 0.977}
+TABS = {"Edit": 0.752, "Mix": 0.804, "Piano": 0.856,
+        "Drums": 0.908, "Library": 0.958, "FX": 0.985}
 TAB_Y = 0.125
 PLAY = (0.365, 0.125)
 STOP = (0.321, 0.125)
@@ -78,12 +78,17 @@ def main():
         W, H = max(a, b), min(a, b)
     print(f"screen landscape {W}x{H}", flush=True)
 
+    # First tap triggers Android's immersive "Viewing full screen" dialog;
+    # dismiss it via its "Got it" button before doing anything else.
+    tap_rel(TABS["Edit"], TAB_Y, wait=1.5, label="tab Edit (trigger dialog)")
+    tap_rel(0.760, 0.463, wait=1.5, label="Got it")
     hashes = {"Edit": screenshot("01-edit-awal")}
     for i, tab in enumerate(["Mix", "Piano", "Drums", "Library", "FX"], start=2):
         tap_rel(TABS[tab], TAB_Y, label=f"tab {tab}")
         hashes[tab] = screenshot(f"{i:02d}-tab-{tab.lower()}")
-        step(f"tab-{tab}", bool(hashes[tab]) and hashes[tab] != hashes["Edit"]
-             and bool(app_pid()), "screenshot differs from Edit" if hashes[tab] != hashes["Edit"] else "same as Edit")
+        step(f"tab-{tab}", bool(hashes[tab]) and hashes[tab] not in
+             [v for k, v in hashes.items() if k != tab] and bool(app_pid()),
+             "screenshot unique" )
 
     # Back to Edit, press Play on the default Nightingale demo.
     tap_rel(TABS["Edit"], TAB_Y, label="tab Edit")
