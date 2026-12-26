@@ -15,15 +15,15 @@ type JInt = i32;
 type JFloat = f32;
 type JBoolean = u8;
 
-// Standard JNINativeInterface function table indices (JNI specification):
+// Standard JNINativeInterface function table indices (verified against jni.h):
 // GetStringUTFChars = 169, ReleaseStringUTFChars = 170
 // GetArrayLength = 171
-// GetFloatArrayElements = 187, ReleaseFloatArrayElements = 195
+// GetFloatArrayElements = 189, ReleaseFloatArrayElements = 197
 const IDX_GET_STRING_UTF_CHARS: usize = 169;
 const IDX_RELEASE_STRING_UTF_CHARS: usize = 170;
 const IDX_GET_ARRAY_LENGTH: usize = 171;
-const IDX_GET_FLOAT_ARRAY_ELEMENTS: usize = 187;
-const IDX_RELEASE_FLOAT_ARRAY_ELEMENTS: usize = 195;
+const IDX_GET_FLOAT_ARRAY_ELEMENTS: usize = 189;
+const IDX_RELEASE_FLOAT_ARRAY_ELEMENTS: usize = 197;
 
 static ENGINE: OnceLock<Mutex<DawEngine>> = OnceLock::new();
 

@@ -132,12 +132,15 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            set +e
             ./gradlew connectedDebugAndroidTest --no-daemon
+            TEST_RC=$?
             adb shell am start -W -n studio.shyntax.soundcraft/.MainActivity
             sleep 4
             adb exec-out screencap -p > emulator-screen.png
-            adb logcat -d -t 300 > emulator-logcat.txt
+            adb logcat -d -t 400 > emulator-logcat.txt
             ls -lh emulator-screen.png emulator-logcat.txt
+            exit $TEST_RC
 
       - name: Upload Emulator Test Report, Screenshot & Logcat
         if: always()
