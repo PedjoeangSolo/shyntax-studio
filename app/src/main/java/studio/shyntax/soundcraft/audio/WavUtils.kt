@@ -160,4 +160,41 @@ object WavUtils {
             peak.coerceIn(0f, 1f)
         }
     }
+
+    /**
+     * Computes waveform peaks directly from a 16-bit mono PCM WAV on disk in O(1) memory.
+     */
+    fun computePeaksFromWavFile(file: File, buckets: Int = 96): List<Float> {
+        if (!file.exists() || file.length() <= 44L || buckets <= 0) return emptyList()
+        val dataBytes = file.length() - 44L
+        val totalSamples = (dataBytes / 2L).coerceAtLeast(1L)
+        val samplesPerBucket = (totalSamples.toDouble() / buckets.toDouble()).coerceAtLeast(1.0)
+        val peaks = MutableList(buckets) { 0f }
+        return try {
+            FileInputStream(file).use { fis ->
+                if (fis.skip(44L) < 44L) return emptyList()
+                val buf = ByteArray(4096)
+                var sampleIndex = 0L
+                while (true) {
+                    val read = fis.read(buf)
+                    if (read <= 1) break
+                    val validBytes = read and 1.inv()
+                    var i = 0
+                    while (i < validBytes) {
+                        val lo = buf[i].toInt() and 0xFF
+                        val hi = buf[i + 1].toInt()
+                        val sample = ((hi shl 8) or lo).toShort()
+                        val amp = abs(sample.toInt()) / 32768f
+                        val b = (sampleIndex / samplesPerBucket).toInt().coerceIn(0, buckets - 1)
+                        if (amp > peaks[b]) peaks[b] = amp.coerceIn(0f, 1f)
+                        sampleIndex++
+                        i += 2
+                    }
+                }
+            }
+            peaks
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
 }

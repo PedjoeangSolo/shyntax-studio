@@ -1,7 +1,9 @@
 package studio.shyntax.soundcraft.ui
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
@@ -15,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import studio.shyntax.soundcraft.audio.AudioEngine
 import studio.shyntax.soundcraft.audio.BounceReport
+import studio.shyntax.soundcraft.audio.MediaAudioDecoder
 import studio.shyntax.soundcraft.audio.MeterSnapshot
 import studio.shyntax.soundcraft.audio.WavUtils
 import studio.shyntax.soundcraft.data.AudioLibraryItem
@@ -66,7 +69,16 @@ data class DawUiState(
 class DawViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = SessionRepository(application)
     private val libraryRepo = AudioLibraryRepository(application)
-    val audioEngine = AudioEngine(44100)
+    private val nativeAudioParams: Pair<Int, Int> = run {
+        val am = application.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val sr = am?.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()?.coerceIn(22050, 96000) ?: 44100
+        val fpb = am?.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)?.toIntOrNull()?.coerceIn(128, 512) ?: 256
+        sr to fpb
+    }
+    val audioEngine = AudioEngine(
+        sampleRate = nativeAudioParams.first,
+        preferredFramesPerBuffer = nativeAudioParams.second
+    )
 
     private val undoStack = ArrayDeque<Session>()
     private val redoStack = ArrayDeque<Session>()
@@ -88,7 +100,22 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
         audioEngine.updateSession(initialSession)
         audioEngine.start()
         refreshSavedSessions()
-        _uiState.update { it.copy(libraryItems = libraryRepo.loadCatalog()) }
+        val catalog = libraryRepo.loadCatalog()
+        _uiState.update { it.copy(libraryItems = catalog) }
+        attachDemoBuiltInSample(demoId = "nightingale", catalog = catalog)
+    }
+
+    /**
+     * Pauses playback and finalizes any active recording cleanly when the app goes to background.
+     */
+    fun onAppBackground() {
+        if (_uiState.value.isRecording) {
+            stopRecordingAsync()
+        }
+        if (_uiState.value.isPlaying) {
+            audioEngine.pause()
+            _uiState.update { it.copy(isPlaying = false) }
+        }
     }
 
     override fun onCleared() {
@@ -174,7 +201,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
     // Transport
     fun togglePlay() {
         if (_uiState.value.isPlaying) {
-            if (_uiState.value.isRecording) stopRecordingInternal()
+            if (_uiState.value.isRecording) stopRecordingAsync()
             audioEngine.pause()
             _uiState.update { it.copy(isPlaying = false, isRecording = false) }
         } else {
@@ -184,7 +211,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopAndReturnToZero() {
-        if (_uiState.value.isRecording) stopRecordingInternal()
+        if (_uiState.value.isRecording) stopRecordingAsync()
         audioEngine.pause()
         audioEngine.seekTo(0f)
         _uiState.update { it.copy(isPlaying = false, isRecording = false) }
@@ -216,9 +243,9 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleRecord(hasMicPermission: Boolean) {
         if (_uiState.value.isRecording) {
-            stopRecordingInternal()
             audioEngine.pause()
-            _uiState.update { it.copy(isPlaying = false, isRecording = false) }
+            _uiState.update { it.copy(isPlaying = false, isRecording = false, statusMessage = "Menyimpan rekaman…") }
+            stopRecordingAsync()
             return
         }
         if (!hasMicPermission) {
@@ -234,7 +261,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
         }
         val file = repo.newRecordingFile(armed.name)
         val startBeat = audioEngine.getPlayheadBeat()
-        val ok = audioEngine.startRecording(file, startBeat)
+        val ok = audioEngine.startRecording(file, startBeat, targetTrackId = armed.id)
         if (ok) {
             _uiState.update {
                 it.copy(
@@ -249,26 +276,28 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun stopRecordingInternal() {
-        val take = audioEngine.stopRecording() ?: return
-        val s = _uiState.value.session
-        val targetId = _uiState.value.selectedTrackId
-            ?: s.tracks.firstOrNull { it.type == TrackType.AUDIO }?.id
-            ?: return
-        val newClip = Clip(
-            name = "Take ${System.currentTimeMillis() % 100}",
-            startBeat = take.startBeat,
-            lengthBeats = take.lengthBeats,
-            colorHex = s.tracks.firstOrNull { it.id == targetId }?.colorHex ?: TrackPalette.colors[4],
-            audioFilePath = take.file.absolutePath,
-            waveformPeaks = take.peaks
-        )
-        val updatedTracks = s.tracks.map { t ->
-            if (t.id == targetId) t.copy(clips = t.clips + newClip) else t
+    private fun stopRecordingAsync() {
+        viewModelScope.launch {
+            val take = withContext(Dispatchers.IO) { audioEngine.stopRecording() } ?: return@launch
+            val s = _uiState.value.session
+            val targetId = take.targetTrackId.takeIf { id -> s.tracks.any { it.id == id } }
+                ?: s.tracks.firstOrNull { it.type == TrackType.AUDIO }?.id
+                ?: return@launch
+            val newClip = Clip(
+                name = "Take ${System.currentTimeMillis() % 100}",
+                startBeat = take.startBeat,
+                lengthBeats = take.lengthBeats,
+                colorHex = s.tracks.firstOrNull { it.id == targetId }?.colorHex ?: TrackPalette.colors[4],
+                audioFilePath = take.file.absolutePath,
+                waveformPeaks = take.peaks
+            )
+            val updatedTracks = s.tracks.map { t ->
+                if (t.id == targetId) t.copy(clips = t.clips + newClip) else t
+            }
+            val newLen = maxOf(s.lengthBeats, take.startBeat + take.lengthBeats + 4f)
+            commitSession(s.copy(tracks = updatedTracks, lengthBeats = newLen))
+            _uiState.update { it.copy(selectedTrackId = targetId, selectedClipId = newClip.id, statusMessage = "Rekaman tersimpan!") }
         }
-        val newLen = maxOf(s.lengthBeats, take.startBeat + take.lengthBeats + 4f)
-        commitSession(s.copy(tracks = updatedTracks, lengthBeats = newLen))
-        _uiState.update { it.copy(selectedClipId = newClip.id, statusMessage = "Rekaman tersimpan!") }
     }
 
     // Track actions
@@ -611,41 +640,92 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
                 statusMessage = "Demo '${s.name}' dimuat (${s.bpm.toInt()} BPM)"
             )
         }
+        attachDemoBuiltInSample(demoId = id, catalog = _uiState.value.libraryItems)
     }
 
-    // Audio Import
+    /**
+     * Attaches a real built-in audio loop WAV from assets/audio/ to the demo session so
+     * users immediately see and hear built-in audio clips with waveforms on startup.
+     */
+    private fun attachDemoBuiltInSample(demoId: String, catalog: List<AudioLibraryItem>) {
+        val itemId = when (demoId) {
+            "lofi" -> "loop_lofi_chords_85"
+            "house" -> "loop_brass_124"
+            else -> "loop_perc_118"
+        }
+        val item = catalog.firstOrNull { it.id == itemId } ?: return
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) { libraryRepo.materializeToFile(item) } ?: return@launch
+            val peaks = withContext(Dispatchers.IO) { WavUtils.computePeaksFromWavFile(file, 96) }
+            withContext(Dispatchers.IO) { audioEngine.registerAudioFile(file.absolutePath) }
+            val s = _uiState.value.session
+            val durSec = item.durationSec.coerceAtLeast(0.5f)
+            val lenBeats = ((durSec / 60f) * s.bpm).coerceAtLeast(4f)
+            val clip = Clip(
+                name = item.name,
+                startBeat = 0f,
+                lengthBeats = lenBeats,
+                colorHex = TrackPalette.colors[5],
+                audioFilePath = file.absolutePath,
+                waveformPeaks = peaks
+            )
+            val existingAudio = s.tracks.firstOrNull { it.type == TrackType.AUDIO }
+            val newTracks = if (existingAudio != null) {
+                if (existingAudio.clips.any { it.name == item.name }) return@launch
+                s.tracks.map { if (it.id == existingAudio.id) it.copy(clips = it.clips + clip) else it }
+            } else {
+                s.tracks + Track(
+                    id = "demo-sample-track",
+                    name = "Built-in Loop",
+                    type = TrackType.AUDIO,
+                    colorHex = TrackPalette.colors[5],
+                    volumeDb = -4.0f,
+                    clips = listOf(clip)
+                )
+            }
+            commitSession(s.copy(tracks = newTracks), recordUndo = false)
+        }
+    }
+
+    // Audio Import (supports MP3, M4A, AAC, OGG, FLAC, WAV via Android MediaCodec)
     fun importWavUri(uri: Uri) {
         viewModelScope.launch {
-            val file = withContext(Dispatchers.IO) {
-                repo.importAudioFromUri(uri, "imported")
-            } ?: run {
-                showStatus("Gagal mengimpor file audio")
+            showStatus("Mengimpor audio…")
+            val destFile = repo.newRecordingFile("import")
+            val decodedOk = withContext(Dispatchers.IO) {
+                val ok = MediaAudioDecoder.decodeUriToMonoWav(getApplication(), uri, destFile)
+                if (ok) {
+                    true
+                } else {
+                    val raw = repo.importAudioFromUri(uri, "imported") ?: return@withContext false
+                    val wav = WavUtils.readWavMono(raw) ?: return@withContext false
+                    raw.copyTo(destFile, overwrite = true)
+                    wav.monoSamples.isNotEmpty()
+                }
+            }
+            if (!decodedOk || !destFile.exists()) {
+                showStatus("Gagal mengimpor audio. Pastikan file valid (MP3/M4A/AAC/OGG/FLAC/WAV).")
                 return@launch
             }
-            val decoded = withContext(Dispatchers.IO) { WavUtils.readWavMono(file) }
-            if (decoded == null) {
-                showStatus("Format belum didukung. Gunakan file WAV 16-bit PCM")
-                return@launch
-            }
-            audioEngine.registerAudioFile(file.absolutePath)
+            val peaks = withContext(Dispatchers.IO) { WavUtils.computePeaksFromWavFile(destFile, 96) }
+            val durSec = ((destFile.length() - 44L).coerceAtLeast(0L) / 2L).toFloat() / audioEngine.sampleRate.toFloat()
+            withContext(Dispatchers.IO) { audioEngine.registerAudioFile(destFile.absolutePath) }
             val s = _uiState.value.session
-            val peaks = WavUtils.computePeaks(decoded.monoSamples, 96)
-            val durSec = decoded.monoSamples.size.toFloat() / decoded.sampleRate.toFloat()
             val lenBeats = ((durSec / 60f) * s.bpm).coerceAtLeast(1f)
             val audioTrack = s.tracks.firstOrNull { it.id == _uiState.value.selectedTrackId && it.type == TrackType.AUDIO }
                 ?: s.tracks.firstOrNull { it.type == TrackType.AUDIO }
 
             val newClip = Clip(
-                name = "Imported WAV",
+                name = "Imported Audio",
                 startBeat = 0f,
                 lengthBeats = lenBeats,
                 colorHex = audioTrack?.colorHex ?: TrackPalette.colors[4],
-                audioFilePath = file.absolutePath,
+                audioFilePath = destFile.absolutePath,
                 waveformPeaks = peaks
             )
             if (audioTrack != null) {
                 updateTrack(audioTrack.id, recordUndo = true) { it.copy(clips = it.clips + newClip) }
-                _uiState.update { it.copy(selectedTrackId = audioTrack.id, selectedClipId = newClip.id, statusMessage = "WAV berhasil diimpor") }
+                _uiState.update { it.copy(selectedTrackId = audioTrack.id, selectedClipId = newClip.id, statusMessage = "Audio berhasil diimpor") }
             } else {
                 val created = Track(
                     name = "Audio ${s.tracks.size + 1}",
@@ -654,7 +734,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
                     clips = listOf(newClip)
                 )
                 commitSession(s.copy(tracks = s.tracks + created))
-                _uiState.update { it.copy(selectedTrackId = created.id, selectedClipId = newClip.id, statusMessage = "WAV diimpor ke track baru") }
+                _uiState.update { it.copy(selectedTrackId = created.id, selectedClipId = newClip.id, statusMessage = "Audio diimpor ke track baru") }
             }
         }
     }

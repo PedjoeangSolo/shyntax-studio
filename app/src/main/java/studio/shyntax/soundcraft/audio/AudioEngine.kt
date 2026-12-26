@@ -16,6 +16,9 @@ import studio.shyntax.soundcraft.model.TrackType
 import studio.shyntax.soundcraft.model.dbToLinear
 import studio.shyntax.soundcraft.model.linearToDb
 import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
@@ -42,6 +45,7 @@ data class BounceReport(
 
 data class RecordedTake(
     val file: File,
+    val targetTrackId: String,
     val startBeat: Float,
     val lengthBeats: Float,
     val peaks: List<Float>
@@ -54,8 +58,12 @@ private sealed interface LiveEvent {
     data class PreviewAudio(val samples: FloatArray) : LiveEvent
 }
 
-class AudioEngine(private val sampleRate: Int = 44100) {
-    private val blockSize = 512
+class AudioEngine(
+    val sampleRate: Int = 44100,
+    preferredFramesPerBuffer: Int = 256
+) {
+    // Use low-latency block size aligned to device buffer (clamped to safe DSP range).
+    private val blockSize: Int = preferredFramesPerBuffer.coerceIn(128, 512)
     private val running = AtomicBoolean(false)
     private val playing = AtomicBoolean(false)
     private val sessionRef = AtomicReference(Session())
@@ -73,10 +81,11 @@ class AudioEngine(private val sampleRate: Int = 44100) {
     private val _meters = MutableStateFlow(MeterSnapshot())
     val meters: StateFlow<MeterSnapshot> = _meters.asStateFlow()
 
-    // Mic recording state
+    // Mic recording state (streamed directly to disk — constant O(1) memory)
     private val recording = AtomicBoolean(false)
     private var recordThread: Thread? = null
     private var recordStartBeat: Float = 0f
+    private var recordTargetTrackId: String = ""
     private var recordOutputFile: File? = null
 
     fun updateSession(session: Session) {
@@ -144,7 +153,7 @@ class AudioEngine(private val sampleRate: Int = 44100) {
     }
 
     @SuppressLint("MissingPermission")
-    fun startRecording(outputFile: File, startBeat: Float): Boolean {
+    fun startRecording(outputFile: File, startBeat: Float, targetTrackId: String): Boolean {
         if (recording.get()) return false
         val minBuf = AudioRecord.getMinBufferSize(
             sampleRate,
@@ -169,59 +178,103 @@ class AudioEngine(private val sampleRate: Int = 44100) {
             return false
         }
 
+        outputFile.parentFile?.mkdirs()
         recordStartBeat = startBeat
+        recordTargetTrackId = targetTrackId
         recordOutputFile = outputFile
         recording.set(true)
         play()
 
+        // Stream raw PCM directly to disk with constant memory footprint.
         recordThread = Thread({
-            val chunks = ArrayList<ShortArray>()
-            val buf = ShortArray(1024)
-            var totalSamples = 0
+            val shortBuf = ShortArray(1024)
+            val byteBuf = ByteArray(shortBuf.size * 2)
+            var totalBytesWritten = 0L
+            var raf: RandomAccessFile? = null
             try {
+                raf = RandomAccessFile(outputFile, "rw").apply {
+                    setLength(0L)
+                    write(buildWavHeader(sampleRate, channels = 1, bitsPerSample = 16, dataSize = 0L))
+                }
                 recorder.startRecording()
                 while (recording.get()) {
-                    val read = recorder.read(buf, 0, buf.size)
+                    val read = recorder.read(shortBuf, 0, shortBuf.size)
                     if (read > 0) {
-                        chunks.add(buf.copyOf(read))
-                        totalSamples += read
+                        var bi = 0
+                        for (i in 0 until read) {
+                            val s = shortBuf[i].toInt()
+                            byteBuf[bi++] = (s and 0xFF).toByte()
+                            byteBuf[bi++] = ((s shr 8) and 0xFF).toByte()
+                        }
+                        raf.write(byteBuf, 0, read * 2)
+                        totalBytesWritten += (read * 2).toLong()
                     }
                 }
+            } catch (_: Exception) {
+                // Keep whatever valid PCM was written before error
             } finally {
                 try {
                     recorder.stop()
                 } catch (_: Exception) {
                 }
                 recorder.release()
-            }
-
-            if (totalSamples > 0) {
-                val merged = ShortArray(totalSamples)
-                var pos = 0
-                for (c in chunks) {
-                    System.arraycopy(c, 0, merged, pos, c.size)
-                    pos += c.size
+                try {
+                    if (raf != null) {
+                        raf.seek(0L)
+                        raf.write(buildWavHeader(sampleRate, channels = 1, bitsPerSample = 16, dataSize = totalBytesWritten))
+                        raf.close()
+                    }
+                } catch (_: Exception) {
                 }
-                WavUtils.writeMonoWav16(outputFile, sampleRate, merged, totalSamples)
             }
         }, "SoundCraft-Record").apply { start() }
         return true
     }
 
+    /**
+     * Finalizes the disk-streamed WAV recording. Call from a background (IO) thread.
+     */
     fun stopRecording(): RecordedTake? {
         if (!recording.getAndSet(false)) return null
-        recordThread?.join(1000)
+        recordThread?.join(1500)
         recordThread = null
         val file = recordOutputFile ?: return null
+        val targetId = recordTargetTrackId
         recordOutputFile = null
-        if (!file.exists()) return null
-        val decoded = WavUtils.readWavMono(file) ?: return null
-        audioCache[file.absolutePath] = decoded
+        recordTargetTrackId = ""
+        if (!file.exists() || file.length() <= 44L) return null
+
         val bpm = sessionRef.get().bpm.coerceAtLeast(40f)
-        val durationSec = decoded.monoSamples.size.toFloat() / decoded.sampleRate.toFloat()
+        val dataBytes = (file.length() - 44L).coerceAtLeast(0L)
+        val totalFrames = dataBytes / 2L
+        val durationSec = totalFrames.toFloat() / sampleRate.toFloat()
         val lenBeats = ((durationSec / 60f) * bpm).coerceAtLeast(1f)
-        val peaks = WavUtils.computePeaks(decoded.monoSamples, 96)
-        return RecordedTake(file, recordStartBeat, lenBeats, peaks)
+        val peaks = WavUtils.computePeaksFromWavFile(file, buckets = 96)
+        // Warm cache only for compact recordings (< ~10 MB) to stay memory-safe on very long takes.
+        if (file.length() <= 10L * 1024L * 1024L) {
+            WavUtils.readWavMono(file)?.let { audioCache[file.absolutePath] = it }
+        }
+        return RecordedTake(file, targetId, recordStartBeat, lenBeats, peaks)
+    }
+
+    private fun buildWavHeader(sampleRate: Int, channels: Int, bitsPerSample: Int, dataSize: Long): ByteArray {
+        val byteRate = sampleRate * channels * (bitsPerSample / 8)
+        val blockAlign = channels * (bitsPerSample / 8)
+        return ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray())
+            putInt((36L + dataSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            put("WAVE".toByteArray())
+            put("fmt ".toByteArray())
+            putInt(16)
+            putShort(1) // PCM
+            putShort(channels.toShort())
+            putInt(sampleRate)
+            putInt(byteRate)
+            putShort(blockAlign.toShort())
+            putShort(bitsPerSample.toShort())
+            put("data".toByteArray())
+            putInt(dataSize.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        }.array()
     }
 
     private fun runAudioLoop() {
@@ -229,7 +282,7 @@ class AudioEngine(private val sampleRate: Int = 44100) {
             sampleRate,
             AudioFormat.CHANNEL_OUT_STEREO,
             AudioFormat.ENCODING_PCM_FLOAT
-        ).coerceAtLeast(blockSize * 2 * 4 * 2)
+        ).coerceAtLeast(blockSize * 2 * 4)
 
         val audioTrack = try {
             AudioTrack.Builder()
@@ -246,7 +299,8 @@ class AudioEngine(private val sampleRate: Int = 44100) {
                         .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                         .build()
                 )
-                .setBufferSizeInBytes(minBufBytes * 2)
+                // Tight buffer size for lowest practical latency without underruns
+                .setBufferSizeInBytes(minBufBytes.coerceAtLeast(blockSize * 2 * 4 * 2))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
                 .build()
@@ -284,7 +338,6 @@ class AudioEngine(private val sampleRate: Int = 44100) {
                 val session = sessionRef.get()
                 val isNowPlaying = playing.get()
 
-                // Process live UI triggers (piano keys, drum pads, library preview)
                 while (true) {
                     val ev = liveEvents.poll() ?: break
                     when (ev) {
@@ -301,7 +354,6 @@ class AudioEngine(private val sampleRate: Int = 44100) {
                     }
                 }
 
-                // Handle seek / transport stop
                 val reqSeek = seekRequestBeat
                 if (reqSeek != null) {
                     seekRequestBeat = null
@@ -309,7 +361,6 @@ class AudioEngine(private val sampleRate: Int = 44100) {
                     lastMetronomeBeat = -1
                 }
                 if (wasPlaying && !isNowPlaying) {
-                    // Release scheduled notes softly on pause
                     synthPool.stopAll()
                     drumPool.stopAll()
                     lastMetronomeBeat = -1
@@ -331,7 +382,6 @@ class AudioEngine(private val sampleRate: Int = 44100) {
                         }
                     }
 
-                    // Metronome
                     if (session.metronomeEnabled) {
                         val intBeat = kotlin.math.floor(blockStartBeat).toInt()
                         if (intBeat != lastMetronomeBeat) {
@@ -341,7 +391,6 @@ class AudioEngine(private val sampleRate: Int = 44100) {
                         }
                     }
 
-                    // Trigger scheduled MIDI & Drum events within [blockStartBeat, blockStartBeat + delta]
                     val rawEndBeat = blockStartBeat + blockSize * beatsPerSample
                     triggerScheduledEvents(
                         session = session,
@@ -363,16 +412,10 @@ class AudioEngine(private val sampleRate: Int = 44100) {
                     trkR.fill(0f)
 
                     when (track.type) {
-                        TrackType.DRUM -> {
-                            drumPool.render(trkL, trkR, blockSize)
-                        }
-                        TrackType.INSTRUMENT -> {
-                            synthPool.renderTrack(track.id, trkL, trkR, blockSize)
-                        }
-                        TrackType.AUDIO -> {
-                            if (isNowPlaying) {
-                                renderAudioTrack(track, blockStartBeat, session.bpm, trkL, trkR, blockSize)
-                            }
+                        TrackType.DRUM -> drumPool.render(trkL, trkR, blockSize)
+                        TrackType.INSTRUMENT -> synthPool.renderTrack(track.id, trkL, trkR, blockSize)
+                        TrackType.AUDIO -> if (isNowPlaying) {
+                            renderAudioTrack(track, blockStartBeat, session.bpm, trkL, trkR, blockSize)
                         }
                     }
 
@@ -403,17 +446,14 @@ class AudioEngine(private val sampleRate: Int = 44100) {
                     peaksMap[track.id] = peak.coerceIn(0f, 1.2f)
                 }
 
-                // Shared Reverb Send Bus
                 busReverb.process(revL, revR, blockSize, sizePct = 62f, dampingPct = 42f, mixPct = 100f)
                 for (i in 0 until blockSize) {
                     mixL[i] += revL[i] * 0.45f
                     mixR[i] += revR[i] * 0.45f
                 }
 
-                // Metronome
                 metro.render(mixL, mixR, blockSize)
 
-                // Library audition preview
                 previewBuf?.let { buf ->
                     for (i in 0 until blockSize) {
                         if (previewPos >= buf.size) {
@@ -568,9 +608,6 @@ class AudioEngine(private val sampleRate: Int = 44100) {
         }
     }
 
-    /**
-     * Offline Bounce Mix to 16-bit stereo WAV file with optional peak normalization.
-     */
     fun bounceToWav(
         session: Session,
         outputFile: File,

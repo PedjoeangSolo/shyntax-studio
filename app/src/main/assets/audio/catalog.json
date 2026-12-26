@@ -1,6 +1,7 @@
 {
   "schema": "soundcraft.audio-library/v1",
   "name": "SoundCraft Core Library",
+  "generator": "scripts/generate_audio_library.py",
   "sampleRate": 44100,
   "channels": 1,
   "format": "PCM_16",
@@ -36,6 +37,34 @@
       ]
     },
     {
+      "id": "kick_club",
+      "name": "Club Kick",
+      "category": "Drums",
+      "path": "samples/drums/kick_club.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.38,
+      "tags": [
+        "kick",
+        "house",
+        "club"
+      ]
+    },
+    {
+      "id": "kick_lofi",
+      "name": "Warm Lo-Fi Kick",
+      "category": "Drums",
+      "path": "samples/drums/kick_lofi.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.44,
+      "tags": [
+        "kick",
+        "lofi",
+        "chill"
+      ]
+    },
+    {
       "id": "snare_tight",
       "name": "Tight Snare",
       "category": "Drums",
@@ -64,6 +93,20 @@
       ]
     },
     {
+      "id": "snare_trap",
+      "name": "Snap Trap Snare",
+      "category": "Drums",
+      "path": "samples/drums/snare_trap.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.2,
+      "tags": [
+        "snare",
+        "trap",
+        "snap"
+      ]
+    },
+    {
       "id": "clap_crisp",
       "name": "Crisp Clap",
       "category": "Drums",
@@ -75,6 +118,20 @@
         "clap",
         "house",
         "pop"
+      ]
+    },
+    {
+      "id": "clap_wide",
+      "name": "Wide Room Clap",
+      "category": "Drums",
+      "path": "samples/drums/clap_wide.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.3,
+      "tags": [
+        "clap",
+        "wide",
+        "reverb"
       ]
     },
     {
@@ -91,6 +148,20 @@
       ]
     },
     {
+      "id": "hihat_tight",
+      "name": "Tight Hat",
+      "category": "Drums",
+      "path": "samples/drums/hihat_tight.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.05,
+      "tags": [
+        "hihat",
+        "trap",
+        "tight"
+      ]
+    },
+    {
       "id": "hihat_open",
       "name": "Open Hi-Hat",
       "category": "Drums",
@@ -104,6 +175,34 @@
       ]
     },
     {
+      "id": "rim_wood",
+      "name": "Wood Rimshot",
+      "category": "Drums",
+      "path": "samples/drums/rim_wood.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.08,
+      "tags": [
+        "rim",
+        "perc",
+        "lofi"
+      ]
+    },
+    {
+      "id": "shaker_soft",
+      "name": "Soft Shaker",
+      "category": "Drums",
+      "path": "samples/drums/shaker_soft.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.14,
+      "tags": [
+        "shaker",
+        "perc",
+        "groove"
+      ]
+    },
+    {
       "id": "tom_low",
       "name": "Low Tom",
       "category": "Drums",
@@ -111,6 +210,19 @@
       "bpm": null,
       "key": null,
       "durationSec": 0.34,
+      "tags": [
+        "tom",
+        "perc"
+      ]
+    },
+    {
+      "id": "tom_high",
+      "name": "High Tom",
+      "category": "Drums",
+      "path": "samples/drums/tom_high.wav",
+      "bpm": null,
+      "key": null,
+      "durationSec": 0.26,
       "tags": [
         "tom",
         "perc"
@@ -136,10 +248,37 @@
       "path": "samples/instruments/bass_sub_c2.wav",
       "bpm": null,
       "key": "C2",
-      "durationSec": 1.0,
+      "durationSec": 0.9,
       "tags": [
         "bass",
         "sub"
+      ]
+    },
+    {
+      "id": "inst_acid_bass",
+      "name": "Acid Bass (A1)",
+      "category": "Instruments",
+      "path": "samples/instruments/bass_acid_a1.wav",
+      "bpm": null,
+      "key": "A1",
+      "durationSec": 0.7,
+      "tags": [
+        "bass",
+        "acid",
+        "edm"
+      ]
+    },
+    {
+      "id": "inst_bass_e2",
+      "name": "Punch Bass (E2)",
+      "category": "Instruments",
+      "path": "samples/instruments/bass_punch_e2.wav",
+      "bpm": null,
+      "key": "E2",
+      "durationSec": 0.8,
+      "tags": [
+        "bass",
+        "punch"
       ]
     },
     {
@@ -149,11 +288,24 @@
       "path": "samples/instruments/epiano_c4.wav",
       "bpm": null,
       "key": "C4",
-      "durationSec": 1.1,
+      "durationSec": 1.0,
       "tags": [
         "keys",
         "ep",
         "chill"
+      ]
+    },
+    {
+      "id": "inst_lofi_keys",
+      "name": "Lo-Fi Keys (A3)",
+      "category": "Instruments",
+      "path": "samples/instruments/lofi_keys_a3.wav",
+      "bpm": null,
+      "key": "A3",
+      "durationSec": 1.0,
+      "tags": [
+        "keys",
+        "lofi"
       ]
     },
     {
@@ -163,10 +315,23 @@
       "path": "samples/instruments/pad_warm_c4.wav",
       "bpm": null,
       "key": "C4",
-      "durationSec": 1.4,
+      "durationSec": 1.2,
       "tags": [
         "pad",
         "ambient"
+      ]
+    },
+    {
+      "id": "inst_strings",
+      "name": "Lush Strings (A3)",
+      "category": "Instruments",
+      "path": "samples/instruments/strings_a3.wav",
+      "bpm": null,
+      "key": "A3",
+      "durationSec": 1.2,
+      "tags": [
+        "strings",
+        "pad"
       ]
     },
     {
@@ -176,10 +341,23 @@
       "path": "samples/instruments/pluck_c4.wav",
       "bpm": null,
       "key": "C4",
-      "durationSec": 0.75,
+      "durationSec": 0.65,
       "tags": [
         "pluck",
         "lead"
+      ]
+    },
+    {
+      "id": "inst_pluck_e4",
+      "name": "Synth Pluck (E4)",
+      "category": "Instruments",
+      "path": "samples/instruments/pluck_e4.wav",
+      "bpm": null,
+      "key": "E4",
+      "durationSec": 0.65,
+      "tags": [
+        "pluck",
+        "melody"
       ]
     },
     {
@@ -189,10 +367,49 @@
       "path": "samples/instruments/bell_c5.wav",
       "bpm": null,
       "key": "C5",
-      "durationSec": 1.1,
+      "durationSec": 0.95,
       "tags": [
         "bell",
         "fm"
+      ]
+    },
+    {
+      "id": "inst_bell_g4",
+      "name": "Chime Bell (G4)",
+      "category": "Instruments",
+      "path": "samples/instruments/bell_g4.wav",
+      "bpm": null,
+      "key": "G4",
+      "durationSec": 0.95,
+      "tags": [
+        "bell",
+        "chime"
+      ]
+    },
+    {
+      "id": "inst_brass",
+      "name": "Analog Brass (A3)",
+      "category": "Instruments",
+      "path": "samples/instruments/brass_a3.wav",
+      "bpm": null,
+      "key": "A3",
+      "durationSec": 0.85,
+      "tags": [
+        "brass",
+        "stab"
+      ]
+    },
+    {
+      "id": "inst_lead",
+      "name": "Nightingale Lead (C4)",
+      "category": "Instruments",
+      "path": "samples/instruments/lead_c4.wav",
+      "bpm": null,
+      "key": "C4",
+      "durationSec": 0.75,
+      "tags": [
+        "lead",
+        "synth"
       ]
     },
     {
@@ -226,6 +443,51 @@
       ]
     },
     {
+      "id": "loop_trap_140",
+      "name": "Trap Bounce 140",
+      "category": "Loops",
+      "path": "loops/loop_trap_140.wav",
+      "bpm": 140,
+      "key": null,
+      "durationSec": 3.43,
+      "tags": [
+        "loop",
+        "trap",
+        "808",
+        "140bpm"
+      ]
+    },
+    {
+      "id": "loop_boombap_92",
+      "name": "Boom-Bap Classic 92",
+      "category": "Loops",
+      "path": "loops/loop_boombap_92.wav",
+      "bpm": 92,
+      "key": null,
+      "durationSec": 5.22,
+      "tags": [
+        "loop",
+        "hiphop",
+        "boombap",
+        "92bpm"
+      ]
+    },
+    {
+      "id": "loop_perc_118",
+      "name": "Shaker & Rim 118",
+      "category": "Loops",
+      "path": "loops/loop_perc_118.wav",
+      "bpm": 118,
+      "key": null,
+      "durationSec": 4.07,
+      "tags": [
+        "loop",
+        "perc",
+        "shaker",
+        "118bpm"
+      ]
+    },
+    {
       "id": "loop_synth_arp_120",
       "name": "Night Arp Am 120",
       "category": "Loops",
@@ -252,6 +514,51 @@
         "loop",
         "bass",
         "120bpm"
+      ]
+    },
+    {
+      "id": "loop_lofi_chords_85",
+      "name": "Lo-Fi EP Chords 85",
+      "category": "Loops",
+      "path": "loops/loop_lofi_chords_85.wav",
+      "bpm": 85,
+      "key": "Dm",
+      "durationSec": 5.65,
+      "tags": [
+        "loop",
+        "chords",
+        "lofi",
+        "85bpm"
+      ]
+    },
+    {
+      "id": "loop_brass_124",
+      "name": "Club Brass Stabs 124",
+      "category": "Loops",
+      "path": "loops/loop_brass_124.wav",
+      "bpm": 124,
+      "key": "Am",
+      "durationSec": 3.87,
+      "tags": [
+        "loop",
+        "brass",
+        "house",
+        "124bpm"
+      ]
+    },
+    {
+      "id": "loop_bell_hook_118",
+      "name": "Nightingale Bell 118",
+      "category": "Loops",
+      "path": "loops/loop_bell_hook_118.wav",
+      "bpm": 118,
+      "key": "Am",
+      "durationSec": 4.07,
+      "tags": [
+        "loop",
+        "bell",
+        "hook",
+        "118bpm"
       ]
     }
   ]
