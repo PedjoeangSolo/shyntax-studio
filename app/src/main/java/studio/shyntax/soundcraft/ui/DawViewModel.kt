@@ -59,6 +59,8 @@ data class DawUiState(
     val showSessionDialog: Boolean = false,
     val showBounceDialog: Boolean = false,
     val showTempoDialog: Boolean = false,
+    val showRackDrawer: Boolean = false,
+    val showKeysDock: Boolean = false,
     val savedSessions: List<SavedSessionInfo> = emptyList(),
     val libraryItems: List<AudioLibraryItem> = emptyList(),
     val isBouncing: Boolean = false,
@@ -246,6 +248,15 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
         commitSession(s.copy(bpm = bpm.coerceIn(40f, 240f)))
     }
 
+    fun setSwing(swing: Float) {
+        val s = _uiState.value.session
+        commitSession(s.copy(swing = swing.coerceIn(0f, 0.5f)), recordUndo = false)
+    }
+
+    fun toggleRackDrawer() = _uiState.update { it.copy(showRackDrawer = !it.showRackDrawer) }
+    fun setShowRackDrawer(show: Boolean) = _uiState.update { it.copy(showRackDrawer = show) }
+    fun toggleKeysDock() = _uiState.update { it.copy(showKeysDock = !it.showKeysDock) }
+
     fun toggleRecord(hasMicPermission: Boolean) {
         if (_uiState.value.isRecording) {
             audioEngine.pause()
@@ -306,7 +317,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Track actions
-    fun addTrack(name: String, type: TrackType, preset: SynthPreset = SynthPreset.SUBTRACTIVE_LEAD) {
+    fun addTrack(name: String, type: TrackType, preset: SynthPreset = SynthPreset.MINISYNTH) {
         val s = _uiState.value.session
         val color = TrackPalette.colors[s.tracks.size % TrackPalette.colors.size]
         val defaultClips = when (type) {
@@ -557,6 +568,25 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
                     2 to listOf(12),
                     3 to listOf(0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15),
                     7 to listOf(0)
+                )
+            )
+            "EDM" -> DrumPattern.fromRows(
+                mapOf(
+                    0 to listOf(0, 4, 8, 12),
+                    1 to listOf(4, 12),
+                    2 to listOf(4, 12, 15),
+                    3 to listOf(2, 6, 10, 14),
+                    4 to listOf(2, 10),
+                    7 to listOf(0)
+                )
+            )
+            "Boom-Bap" -> DrumPattern.fromRows(
+                mapOf(
+                    0 to listOf(0, 7, 10),
+                    1 to listOf(4, 12),
+                    3 to listOf(0, 2, 4, 6, 8, 10, 12, 14),
+                    4 to listOf(14),
+                    5 to listOf(9)
                 )
             )
             else -> DrumPattern.fromRows(

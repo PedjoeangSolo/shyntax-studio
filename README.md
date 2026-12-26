@@ -1,72 +1,64 @@
-# SoundCraft Android (Shyntax Studio)
+# Shyntax Studio Mobile (Kotlin + Rust DAW)
 
-Aplikasi Digital Audio Workstation (DAW) Android native berbasis **Kotlin + Jetpack Compose** yang terinspirasi dari [storytold/soundcraft](https://github.com/storytold/soundcraft), dirancang khusus untuk layar sentuh tablet & HP dalam mode landscape.
+Aplikasi Digital Audio Workstation (DAW) Android bergaya **FL Studio Mobile** yang dibangun dengan arsitektur hybrid **Kotlin (Jetpack Compose UI & Android I/O)** + **Rust (`libshyntax_engine.so` Native Real-Time DSP/Synth Engine via JNI)**.
 
-## Fitur Utama
+## Pembagian Bahasa & Arsitektur
 
-- **Edit Window (Multitrack Timeline):** Track Drums, Instrument (MIDI), dan Audio dengan header M/S/R, volume slider, ruler Bars|Beats, loop region, marker, preview waveform/MIDI/step-grid, mode `Grid / Slip / Shuffle`, alat `Smart / Draw / Split / Erase`, duplikasi clip, dan zoom timeline.
-- **Mix Window (Console Mixer):** Channel strip vertikal dengan fader dB, pan, reverb send, akses cepat FX, tombol Mute/Solo, LED peak meter live, serta Master Fader stereo.
-- **Piano Roll MIDI Editor:** Keyboard virtual yang dapat langsung dimainkan, grid 16th-note, pilihan durasi (`1/16`–`1/2`), pergeseran oktaf, dan **10 preset synth** (`Lead`, `Warm Pad`, `Sub Bass`, `Pluck`, `Bell`, `Brass`, `Strings`, `808 Sub`, `Lo-Fi Keys`, `Retro Sqr`).
-- **Drum Sequencer & Live Pads:** Step sequencer 8×16 dengan preset pola (`Basic`, `House`, `Trap`) dan 8 Live Pads bergaya MPC.
-- **Library Audio Bawaan (40 Aset WAV Offline):** Tab `Library` dengan filter kategori (**All / Drums / Loops / Instruments**), pencarian, tombol **Play** (preview audio live), dan tombol `+` untuk memasukkan sample langsung ke timeline.
-  - Seluruh aset dibangkitkan secara deterministik dari [scripts/generate_audio_library.py](scripts/generate_audio_library.py) (CC0 / Original Synthesized).
-  - Manifest portabel tersedia di `audio-library/catalog.json` (`soundcraft.audio-library/v1`).
-- **FX Insert Rack (DSP Realtime) + 6 Preset Siap Pakai:**
-  - Efek stereo pure-Kotlin: **3-Band EQ**, **Compressor**, **Saturator**, **Mod Delay**, **Plate Reverb**.
-  - Preset satu klik: `Vocal Air`, `Punchy Drums`, `Warm Bass`, `Dreamy Space`, `Lo-Fi Tape`, `Master Glue`.
-- **3 Demo Session Siap Putar (dengan sample bawaan):**
-  - **Nightingale Demo (118 BPM)** — memakai loop `Shaker & Rim 118`
-  - **Jakarta Lo-Fi (85 BPM)** — memakai loop `Lo-Fi EP Chords 85`
-  - **Club House (124 BPM)** — memakai loop `Club Brass Stabs 124`
-- **Perekaman & Import Audio yang Aman:**
-  - Rekam mikrofon **streaming langsung ke disk** (hemat memori untuk rekaman panjang), berhenti secara **asinkron** di background thread agar UI tidak freeze, dan selalu masuk ke **track yang tepat** (`targetTrackId`).
-  - Import mendukung **MP3, M4A, AAC, OGG, FLAC, dan WAV** melalui `MediaExtractor` + `MediaCodec`.
-- **Audio Engine Latensi Rendah & Lifecycle Aman:**
-  - Membaca `PROPERTY_OUTPUT_SAMPLE_RATE` dan `PROPERTY_OUTPUT_FRAMES_PER_BUFFER` perangkat melalui `AudioManager` untuk buffer rendah latensi.
-  - Playback otomatis berhenti dan rekaman difinalisasi saat aplikasi masuk background (`ON_STOP`).
-- **Session & Export WAV:** Simpan/buka `.scraft.json`, Undo/Redo hingga 40 langkah, serta **Bounce Mix** offline ke stereo 16-bit WAV lengkap dengan laporan Peak/RMS dan tombol Share.
+### 1. Rust Native Audio Engine (`rust-engine/` → `libshyntax_engine.so`)
+Menangani seluruh pemrosesan audio real-time dan offline tanpa garbage-collection pause (zero external crates, pure `std` + C-ABI JNI):
+- **10 Polyphonic Synth Engines (32 voices):** `MiniSynth`, `SuperSaw` (7-osc stereo unison), `3xOsc`, `808 Sub`, `Warm Pad`, `Pluck`, `FM Keys`, `Analog Brass`, `Lush Strings`, `Retro Lead` — masing-masing dengan SVF filter (`Cutoff`, `Resonance`), `Detune`, dan `Attack`/`Release` real-time.
+- **8-Pad Drum Rack & Swing Step Sequencer:** Isolasi per channel, groove swing (`0%–50%`), dan metronome presisi tinggi.
+- **7 Stereo DSP FX Modules (keyed per insert ID):** `Param EQ`, `Multi Filter` (LP/HP/BP), `Distortion`, `Chorus`, `Compressor`, `Tape Delay` (ping-pong), dan `Plate Reverb` + shared reverb send bus & soft limiter.
+- **Resampling & Offline WAV Bounce:** Linear-interpolated resampling untuk audio clip & WAV preview + offline 16-bit stereo WAV bounce lock-free (tidak memblokir audio thread).
 
-## Build & Jalankan Tes
+### 2. Kotlin + Jetpack Compose (`app/`)
+Menangani antarmuka bergaya **FL Studio Mobile** (tema dark graphite `#171A1F` + FL Orange `#FF8A2B`) dan integrasi platform Android:
+- **Top Transport Bar:** Badge status engine `RUST`, Play/Stop/Record/Loop/Metronome, LCD `001:01:01` + BPM, tab **Playlist / Step Seq / Piano Roll / Mixer / Samples**, Undo/Redo, tombol toggle **RACK** & **KEYS**, VU meter, dan export **WAV**.
+- **Right-Side Channel Rack Drawer (`RACK`):** Drawer geser ala FL Studio Mobile untuk memilih preset synth, mengatur knob `Cutoff / Resonance / Detune / Attack / Release` secara live, serta mengelola stack FX (tambah, bypass, preset 1-tap, parameter).
+- **Bottom Performance Dock (`KEYS`):** Dock bawah yang bisa dibuka/tutup — otomatis menampilkan **keyboard piano 2 oktaf** (`Oct -` / `Oct +`) untuk track Instrument atau **8 MPC Live Drum Pads** untuk track Drum.
+- **Step Sequencer (FL Style):** Tombol 16-step bergantian **4 Slate & 4 Maroon**, slider **Swing** real-time, 5 preset groove (`Basic`, `House`, `Trap`, `EDM`, `Boom-Bap`), dan 2×4 Live Pads.
+- **Playlist, Piano Roll, Mixer & Samples:** Multitrack timeline dengan waveform preview, vertical console faders + LED meters, Piano Roll sentuh, 40 sample/loop WAV offline (`scripts/generate_audio_library.py`), rekaman mikrofon streaming langsung ke disk, serta import MP3/M4A/AAC/OGG/FLAC/WAV via `MediaExtractor` + `MediaCodec`.
 
-Repository sudah menyertakan **Gradle Wrapper** (`./gradlew`), sehingga bisa langsung di-build setelah `git clone`:
+## Build & Tes Lokal
 
 ```bash
-git clone https://github.com/PedjoeangSolo/shyntax-studio.git
-cd shyntax-studio
+# 1. Jalankan unit test Rust DSP/Synth/Bounce engine
+cargo test --manifest-path rust-engine/Cargo.toml
 
-# Jalankan unit test JUnit 4
-./gradlew testDebugUnitTest
+# 2. Cross-compile native Rust .so (memerlukan Android NDK & rustup Android targets)
+# Lihat langkah otomatis di .github/workflows/android-build.yml
 
-# Build Debug APK
-./gradlew assembleDebug
+# 3. Jalankan unit test Kotlin & build Debug APK
+./gradlew testDebugUnitTest assembleDebug
 ```
 
-Hasil APK:
+Hasil APK (termasuk `libshyntax_engine.so` untuk `arm64-v8a`, `armeabi-v7a`, dan `x86_64`):
 `app/build/outputs/apk/debug/app-debug.apk`
-
-### Regenerasi Library Audio
-
-```bash
-python3 scripts/generate_audio_library.py
-```
 
 ## Struktur Proyek
 
 ```text
-├── scripts/generate_audio_library.py   # Generator deterministik 40 aset WAV + catalog.json
-├── audio-library/                      # Manifest lintas platform (soundcraft.audio-library/v1)
-├── gradlew / gradlew.bat / gradle/     # Gradle Wrapper 8.8
+├── rust-engine/                         # Native Rust audio/synth/DSP/WAV engine (cdylib via JNI)
+│   ├── Cargo.toml
+│   └── src/
+│       ├── lib.rs                       # Module root & Rust unit tests
+│       ├── model.rs                     # Channel, SynthParams, FxModule, Clip, ProjectState
+│       ├── synth.rs                     # MiniSynth, SuperSaw, 3xOsc, 808 Sub, Pad, Pluck, FM, dll.
+│       ├── drums.rs                     # 8-pad DrumPool terisolasi per track + Metronome
+│       ├── dsp.rs                       # 7 modul stereo FX + ChannelFxRack
+│       ├── engine.rs                    # DawEngine mixer, swing sequencer, resampler, WAV bounce
+│       ├── wav.rs                       # Pure Rust 16-bit WAV reader & writer
+│       └── jni_bridge.rs                # Zero-dependency C-ABI JNI bridge ke Kotlin
+├── scripts/generate_audio_library.py    # Generator deterministik 40 aset WAV + catalog.json
+├── audio-library/                       # Manifest library audio lintas platform
 └── app/src/
-    ├── main/assets/audio/              # 40 file WAV offline (Drums, Instruments, Loops)
-    ├── main/res/drawable/              # Aset ikon vektor UI studio
+    ├── main/assets/audio/               # 40 file WAV offline (Drums, Instruments, Loops)
     ├── test/java/studio/shyntax/soundcraft/
-    │   ├── SessionModelsTest.kt        # Tes dB/MIDI, formatter, DrumPattern, demo sessions
-    │   ├── WavUtilsTest.kt             # Tes WAV mono/stereo & streaming peaks
-    │   └── PresetLibraryTest.kt        # Tes validitas preset synth & FX
     └── main/java/studio/shyntax/soundcraft/
-        ├── MainActivity.kt
-        ├── model/                      # SessionModels, PresetLibrary
-        ├── audio/                      # AudioEngine, MediaAudioDecoder, SynthVoices, DspEffects, WavUtils
-        ├── data/                       # SessionRepository, AudioLibraryRepository
-        └── ui/                         # DawViewModel, Theme, Edit/Mix/Piano/Drums/Library/FX/Dialogs
+        ├── MainActivity.kt              # Layout FL Studio Mobile (Transport + Workspace + Rack + Keys)
+        ├── nativeengine/RustAudioBridge.kt
+        ├── model/                       # SessionModels, PresetLibrary
+        ├── audio/                       # AudioEngine (AudioTrack + AudioRecord + Rust JNI), MediaAudioDecoder
+        ├── data/                        # SessionRepository, AudioLibraryRepository
+        └── ui/                          # DawViewModel, Theme, Edit/Mix/Piano/Drums/Library/FlRackDrawer/FlPerformanceDock
 ```

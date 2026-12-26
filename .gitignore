@@ -12,3 +12,6 @@
 *.aab
 *.keystore
 *.jks
+rust-engine/target/
+app/src/main/jniLibs/
+

@@ -41,7 +41,7 @@ class AudioDspRegressionTest {
         val sr = 44100f
         val pool = SynthVoicePool(sr)
         // Trigger a 200ms finite note (like tapping a grid cell in Piano Roll)
-        pool.triggerNote("inst-1", 60, SynthPreset.SUBTRACTIVE_LEAD, 100, (sr * 0.2f).toInt(), infiniteHold = false)
+        pool.triggerNote("inst-1", 60, SynthPreset.MINISYNTH, 100, (sr * 0.2f).toInt(), infiniteHold = false)
 
         val l = FloatArray(512)
         val r = FloatArray(512)
@@ -87,5 +87,17 @@ class AudioDspRegressionTest {
         } finally {
             tmp.delete()
         }
+    }
+
+    @Test
+    fun rustWireEncoderSerializesFlProjectCleanly() {
+        val session = studio.shyntax.soundcraft.model.DemoSessionFactory.create().copy(swing = 0.22f)
+        val wire = studio.shyntax.soundcraft.nativeengine.RustAudioBridge.encodeProjectWire(session)
+        val lines = wire.lines().filter { it.isNotBlank() }
+        assertTrue("Header line P| must be present", lines.first().startsWith("P|"))
+        assertTrue("Header must encode swing", lines.first().contains("|0.22|"))
+        assertTrue("Channels C| must be encoded", lines.any { it.startsWith("C|") })
+        assertTrue("Clips L| must be encoded", lines.any { it.startsWith("L|") })
+        assertTrue("MIDI notes N| must be encoded", lines.any { it.startsWith("N|") })
     }
 }

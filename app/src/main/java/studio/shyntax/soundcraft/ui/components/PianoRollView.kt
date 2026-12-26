@@ -156,8 +156,8 @@ fun PianoRollView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(rowHeight)
-                            .background(if (black) Color(0xFF141830) else Color(0xFFE2E8F0))
-                            .border(0.5.dp, Color(0xFF0A0B18))
+                            .background(if (black) StudioColors.BgPanel else Color(0xFFECEFF4))
+                            .border(0.5.dp, StudioColors.BgCanvas)
                             .pointerInput(pitch) {
                                 detectTapGestures(
                                     onPress = {
@@ -176,7 +176,7 @@ fun PianoRollView(
                     ) {
                         Text(
                             text = midiNoteName(pitch),
-                            color = if (black) StudioColors.TextSecondary else Color(0xFF0F172A),
+                            color = if (black) StudioColors.TextSecondary else Color(0xFF171A1F),
                             fontSize = 9.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = if (isC) FontWeight.Bold else FontWeight.Medium
@@ -198,7 +198,7 @@ fun PianoRollView(
                             Row(
                                 modifier = Modifier
                                     .height(rowHeight)
-                                    .background(if (black) Color(0xFF0E1123) else Color(0xFF141831))
+                                    .background(if (black) StudioColors.BgCanvas else StudioColors.BgPanel)
                             ) {
                                 for (s in 0 until stepsCount) {
                                     val isBar = s % 16 == 0

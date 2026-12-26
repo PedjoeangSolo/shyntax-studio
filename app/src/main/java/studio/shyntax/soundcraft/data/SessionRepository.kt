@@ -107,6 +107,7 @@ class SessionRepository(private val context: Context) {
             put("loopStartBeat", s.loopStartBeat.toDouble())
             put("loopEndBeat", s.loopEndBeat.toDouble())
             put("metronomeEnabled", s.metronomeEnabled)
+            put("swing", s.swing.toDouble())
             put("masterVolumeDb", s.masterVolumeDb.toDouble())
             put("masterMuted", s.masterMuted)
             put("sampleRate", s.sampleRate)
@@ -133,6 +134,11 @@ class SessionRepository(private val context: Context) {
                         put("muted", t.muted)
                         put("solo", t.solo)
                         put("synthPreset", t.synthPreset.name)
+                        put("synthCutoff", t.synthCutoff.toDouble())
+                        put("synthResonance", t.synthResonance.toDouble())
+                        put("synthAttack", t.synthAttack.toDouble())
+                        put("synthRelease", t.synthRelease.toDouble())
+                        put("synthDetune", t.synthDetune.toDouble())
                         put("sendReverb", t.sendReverb.toDouble())
                         put("inserts", JSONArray().apply {
                             t.inserts.forEach { ins ->
@@ -279,7 +285,12 @@ class SessionRepository(private val context: Context) {
                         pan = t.optDouble("pan", 0.0).toFloat(),
                         muted = t.optBoolean("muted", false),
                         solo = t.optBoolean("solo", false),
-                        synthPreset = runCatching { SynthPreset.valueOf(t.optString("synthPreset")) }.getOrDefault(SynthPreset.SUBTRACTIVE_LEAD),
+                        synthPreset = runCatching { SynthPreset.valueOf(t.optString("synthPreset")) }.getOrDefault(SynthPreset.MINISYNTH),
+                        synthCutoff = t.optDouble("synthCutoff", 0.62).toFloat(),
+                        synthResonance = t.optDouble("synthResonance", 0.22).toFloat(),
+                        synthAttack = t.optDouble("synthAttack", 0.01).toFloat(),
+                        synthRelease = t.optDouble("synthRelease", 0.24).toFloat(),
+                        synthDetune = t.optDouble("synthDetune", 0.30).toFloat(),
                         sendReverb = t.optDouble("sendReverb", 0.15).toFloat(),
                         inserts = inserts,
                         clips = clips
@@ -298,6 +309,7 @@ class SessionRepository(private val context: Context) {
             loopStartBeat = o.optDouble("loopStartBeat", 0.0).toFloat(),
             loopEndBeat = o.optDouble("loopEndBeat", 16.0).toFloat(),
             metronomeEnabled = o.optBoolean("metronomeEnabled", false),
+            swing = o.optDouble("swing", 0.0).toFloat(),
             masterVolumeDb = o.optDouble("masterVolumeDb", -1.0).toFloat(),
             masterMuted = o.optBoolean("masterMuted", false),
             sampleRate = o.optInt("sampleRate", 44100),

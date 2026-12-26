@@ -56,7 +56,7 @@ fun NewTrackDialog(
 ) {
     var name by remember { mutableStateOf("") }
     var type by remember { mutableStateOf(TrackType.INSTRUMENT) }
-    var preset by remember { mutableStateOf(SynthPreset.SUBTRACTIVE_LEAD) }
+    var preset by remember { mutableStateOf(SynthPreset.MINISYNTH) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +42,12 @@ import studio.shyntax.soundcraft.model.Track
 import studio.shyntax.soundcraft.model.TrackType
 import studio.shyntax.soundcraft.ui.theme.StudioColors
 
+/**
+ * FL Studio Mobile-style 16-Step Channel Rack Sequencer:
+ * - Signature alternating 4-step Slate & Burgundy/Maroon buttons
+ * - Real-time Swing slider (0%..50%) forwarded directly to the Rust sequencer
+ * - 5 one-tap drum groove presets + responsive 2x4 MPC live pads
+ */
 @Composable
 fun DrumSequencerView(
     session: Session,
@@ -50,6 +58,7 @@ fun DrumSequencerView(
     onToggleStep: (String, String, Int, Int) -> Unit,
     onClear: (String, String) -> Unit,
     onLoadPreset: (String, String, String) -> Unit,
+    onChangeSwing: (Float) -> Unit,
     onTriggerPad: (String, DrumPadInfo) -> Unit
 ) {
     val drumTrack = if (selectedTrack?.type == TrackType.DRUM) {
@@ -65,7 +74,9 @@ fun DrumSequencerView(
 
     if (drumTrack == null || clip == null) {
         Box(
-            modifier = Modifier.fillMaxSize().background(StudioColors.BgCanvas),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(StudioColors.BgCanvas),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -86,20 +97,20 @@ fun DrumSequencerView(
             .fillMaxSize()
             .background(StudioColors.BgCanvas)
             .padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Left: 16-Step Sequencer
+        // Left: Classic FL Studio Mobile 16-Step Sequencer
         Column(
             modifier = Modifier
-                .weight(1.75f)
+                .weight(1.8f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(StudioColors.BgPanel)
-                .border(1.dp, StudioColors.Border, RoundedCornerShape(10.dp))
+                .border(1.dp, StudioColors.Border, RoundedCornerShape(8.dp))
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Header + Clip switcher + Presets
+            // Header: Track + Clips + Swing + Presets + Clear
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -108,31 +119,70 @@ fun DrumSequencerView(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = drumTrack.name,
-                    color = StudioColors.TextPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    text = drumTrack.name.uppercase(),
+                    color = StudioColors.FlOrange,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.6.sp
                 )
                 drumTrack.clips.forEach { c ->
                     val sel = c.id == clip.id
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(5.dp))
-                            .background(if (sel) StudioColors.NeonViolet.copy(alpha = 0.28f) else StudioColors.BgControl)
-                            .border(1.dp, if (sel) StudioColors.NeonCyan else StudioColors.Border, RoundedCornerShape(5.dp))
+                            .background(if (sel) StudioColors.FlOrange else StudioColors.BgControl)
+                            .border(
+                                1.dp,
+                                if (sel) StudioColors.FlOrange else StudioColors.Border,
+                                RoundedCornerShape(5.dp)
+                            )
                             .clickable { onSelectClip(drumTrack.id, c.id) }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = c.name,
-                            color = if (sel) Color.White else StudioColors.TextSecondary,
+                            color = if (sel) Color(0xFF1A0D02) else StudioColors.TextSecondary,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
+
                 Box(Modifier.width(1.dp).height(18.dp).background(StudioColors.Border))
-                listOf("Basic", "House", "Trap").forEach { p ->
+
+                // FL Swing Knob / Slider (0%..50%)
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(StudioColors.BgSurface)
+                        .border(1.dp, StudioColors.Border, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "SWING ${(session.swing * 100).toInt()}%",
+                        color = StudioColors.TextPrimary,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Slider(
+                        value = session.swing.coerceIn(0f, 0.5f),
+                        onValueChange = onChangeSwing,
+                        valueRange = 0f..0.5f,
+                        modifier = Modifier.width(86.dp).height(22.dp),
+                        colors = SliderDefaults.colors(
+                            thumbColor = StudioColors.FlOrange,
+                            activeTrackColor = StudioColors.FlOrange,
+                            inactiveTrackColor = StudioColors.BgCanvas
+                        )
+                    )
+                }
+
+                Box(Modifier.width(1.dp).height(18.dp).background(StudioColors.Border))
+
+                listOf("Basic", "House", "Trap", "EDM", "Boom-Bap").forEach { p ->
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(5.dp))
@@ -141,49 +191,68 @@ fun DrumSequencerView(
                             .clickable { onLoadPreset(drumTrack.id, clip.id, p) }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text(p, color = StudioColors.NeonCyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = p,
+                            color = StudioColors.TextPrimary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(5.dp))
-                        .background(StudioColors.RecordRed.copy(alpha = 0.2f))
-                        .border(1.dp, StudioColors.RecordRed, RoundedCornerShape(5.dp))
+                        .background(StudioColors.RecordRed.copy(alpha = 0.18f))
+                        .border(1.dp, StudioColors.RecordRed.copy(alpha = 0.7f), RoundedCornerShape(5.dp))
                         .clickable { onClear(drumTrack.id, clip.id) }
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Text("Clear", color = StudioColors.RecordRed, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "Clear",
+                        color = StudioColors.RecordRed,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
 
-            // Step numbers row
+            // Step numbers + LED playhead strip
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Spacer(Modifier.width(74.dp))
+                Spacer(Modifier.width(76.dp))
                 for (s in 0..15) {
                     val isCurrent = s == activeStep
-                    Box(
+                    Column(
                         modifier = Modifier.weight(1f),
-                        contentAlignment = Alignment.Center
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = "${s + 1}",
                             color = when {
-                                isCurrent -> StudioColors.NeonCyan
+                                isCurrent -> StudioColors.FlOrange
                                 s % 4 == 0 -> StudioColors.TextPrimary
                                 else -> StudioColors.TextMuted
                             },
-                            fontSize = 9.sp,
+                            fontSize = 8.5.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = if (isCurrent || s % 4 == 0) FontWeight.Bold else FontWeight.Normal
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (isCurrent) StudioColors.FlOrange else StudioColors.BgSurface)
                         )
                     }
                 }
             }
 
-            // 8 instrument rows
+            // 8 Drum Channel Rows with FL alternating 4-step Slate & Maroon buttons
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -193,45 +262,61 @@ fun DrumSequencerView(
                 DrumPadInfo.entries.forEach { pad ->
                     val padColor = Color(pad.colorHex)
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(34.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(34.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Box(
+                        // Channel button
+                        Row(
                             modifier = Modifier
-                                .width(72.dp)
+                                .width(76.dp)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(5.dp))
                                 .background(StudioColors.BgSurface)
-                                .border(1.dp, padColor.copy(alpha = 0.5f), RoundedCornerShape(5.dp))
+                                .border(1.dp, StudioColors.Border, RoundedCornerShape(5.dp))
                                 .clickable { onTriggerPad(drumTrack.id, pad) }
                                 .padding(horizontal = 6.dp),
-                            contentAlignment = Alignment.CenterStart
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(18.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(padColor)
+                            )
                             Text(
                                 text = pad.nameLabel,
-                                color = padColor,
+                                color = StudioColors.TextPrimary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
                         }
 
+                        // 16 FL Studio-style step buttons (4 Slate, 4 Maroon, 4 Slate, 4 Maroon)
                         for (s in 0..15) {
                             val active = pattern.isActive(pad.index, s)
                             val isPlayhead = s == activeStep
-                            val beatGroupBg = if ((s / 4) % 2 == 0) Color(0xFF1A1F3C) else Color(0xFF12162C)
+                            val flGroupBg = if ((s / 4) % 2 == 0) {
+                                StudioColors.FlStepSlate
+                            } else {
+                                StudioColors.FlStepMaroon
+                            }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(if (active) padColor else beatGroupBg)
+                                    .background(if (active) StudioColors.FlOrange else flGroupBg)
                                     .border(
-                                        width = if (isPlayhead) 2.dp else 1.dp,
+                                        width = if (isPlayhead) 1.75.dp else 0.75.dp,
                                         color = when {
                                             isPlayhead -> Color.White
-                                            active -> padColor
+                                            active -> Color(0xFFFFC187)
                                             else -> StudioColors.Border
                                         },
                                         shape = RoundedCornerShape(4.dp)
@@ -239,36 +324,52 @@ fun DrumSequencerView(
                                     .clickable {
                                         onToggleStep(drumTrack.id, clip.id, pad.index, s)
                                         if (!active) onTriggerPad(drumTrack.id, pad)
-                                    }
-                            )
+                                    },
+                                contentAlignment = Alignment.BottomCenter
+                            ) {
+                                // Subtle bottom LED indicator bar matching drum channel color
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.65f)
+                                        .height(3.dp)
+                                        .padding(bottom = 1.dp)
+                                        .clip(RoundedCornerShape(1.dp))
+                                        .background(
+                                            if (active) Color.White.copy(alpha = 0.9f)
+                                            else padColor.copy(alpha = 0.25f)
+                                        )
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Right: Playable 2x4 Drum Pads
+        // Right: Playable 2x4 MPC Drum Pads
         Column(
             modifier = Modifier
-                .weight(0.95f)
+                .weight(0.88f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(StudioColors.BgPanel)
-                .border(1.dp, StudioColors.Border, RoundedCornerShape(10.dp))
+                .border(1.dp, StudioColors.Border, RoundedCornerShape(8.dp))
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "LIVE PADS",
-                color = StudioColors.TextMuted,
+                text = "MPC DRUM PADS",
+                color = StudioColors.FlOrange,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.sp
             )
             val rows = DrumPadInfo.entries.chunked(2)
             rows.forEach { pair ->
                 Row(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     pair.forEach { pad ->
@@ -277,9 +378,9 @@ fun DrumSequencerView(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(c.copy(alpha = 0.22f))
-                                .border(1.5.dp, c, RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(StudioColors.BgSurface)
+                                .border(1.5.dp, c, RoundedCornerShape(8.dp))
                                 .pointerInput(pad) {
                                     detectTapGestures(onPress = {
                                         latestOnTrigger(latestTrackId, pad)
@@ -289,17 +390,26 @@ fun DrumSequencerView(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(24.dp)
+                                        .height(3.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(c)
+                                )
+                                Spacer(Modifier.height(6.dp))
                                 Text(
                                     text = pad.shortLabel,
-                                    color = c,
+                                    color = StudioColors.TextPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 1.sp
                                 )
                                 Text(
                                     text = pad.nameLabel,
-                                    color = StudioColors.TextSecondary,
-                                    fontSize = 9.sp
+                                    color = c,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }

@@ -274,8 +274,8 @@ private fun MasterStrip(
             .width(118.dp)
             .fillMaxHeight()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF141834))
-            .border(1.dp, StudioColors.NeonCyan.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+            .background(StudioColors.BgSurface)
+            .border(1.dp, StudioColors.FlOrange.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -287,7 +287,7 @@ private fun MasterStrip(
                 .clip(RoundedCornerShape(2.dp))
                 .background(StudioColors.PrimaryGradient)
         )
-        Text("MASTER", color = StudioColors.NeonCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("MASTER", color = StudioColors.FlOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Text("Stereo Out 1-2", color = StudioColors.TextMuted, fontSize = 9.sp)
         MixerButton(if (muted) "MUTED" else "MUTE", muted, StudioColors.MuteBlue, Modifier.fillMaxWidth(), onToggleMute)
         Row(
@@ -298,7 +298,7 @@ private fun MasterStrip(
             VerticalConsoleFader(
                 value = volumeDb,
                 valueRange = -48f..6f,
-                accent = StudioColors.NeonCyan,
+                accent = StudioColors.FlOrange,
                 onValueChange = onChangeVolume,
                 modifier = Modifier
                     .weight(1f)
@@ -312,7 +312,7 @@ private fun MasterStrip(
         }
         Text(
             text = if (volumeDb <= -47.5f) "-∞ dB" else "%+.1f dB".format(volumeDb),
-            color = StudioColors.NeonCyan,
+            color = StudioColors.FlOrange,
             fontFamily = FontFamily.Monospace,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
@@ -358,7 +358,7 @@ private fun CompactNeonBarSlider(
             val barH = 8.dp.toPx()
             val top = (size.height - barH) / 2f
             val r = CornerRadius(barH / 2f, barH / 2f)
-            drawRoundRect(Color(0xFF0A0D1E), Offset(0f, top), Size(size.width, barH), r)
+            drawRoundRect(StudioColors.BgCanvas, Offset(0f, top), Size(size.width, barH), r)
             if (bipolar) {
                 val mid = size.width / 2f
                 val x = size.width * norm
@@ -431,13 +431,13 @@ private fun VerticalConsoleFader(
 
             // Recessed slot
             drawRoundRect(
-                color = Color(0xFF080A18),
+                color = StudioColors.BgCanvas,
                 topLeft = Offset(cx - trackW / 2f, padY),
                 size = Size(trackW, usableH),
                 cornerRadius = CornerRadius(trackW / 2f, trackW / 2f)
             )
 
-            // Active neon level fill
+            // Active level fill
             val thumbY = padY + usableH * (1f - norm)
             drawRoundRect(
                 brush = Brush.verticalGradient(listOf(accent, accent.copy(alpha = 0.4f))),
@@ -446,11 +446,11 @@ private fun VerticalConsoleFader(
                 cornerRadius = CornerRadius(trackW / 2f, trackW / 2f)
             )
 
-            // Studio console fader cap
+            // FL Studio graphite fader cap
             val capW = 28.dp.toPx()
             val capH = 14.dp.toPx()
             drawRoundRect(
-                color = Color(0xFF28305A),
+                color = StudioColors.BgElevated,
                 topLeft = Offset(cx - capW / 2f, thumbY - capH / 2f),
                 size = Size(capW, capH),
                 cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
@@ -478,7 +478,7 @@ private fun MixerButton(label: String, active: Boolean, color: Color, modifier: 
     ) {
         Text(
             text = label,
-            color = if (active) Color(0xFF070A16) else StudioColors.TextSecondary,
+            color = if (active) Color(0xFF171A1F) else StudioColors.TextSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold
         )
@@ -492,7 +492,7 @@ fun LedMeterBar(level: Float, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(3.dp))
-            .background(Color(0xFF080A18))
+            .background(StudioColors.BgCanvas)
             .padding(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -502,14 +502,14 @@ fun LedMeterBar(level: Float, modifier: Modifier = Modifier) {
             val segColor = when {
                 i >= 13 -> StudioColors.MeterRed
                 i >= 10 -> StudioColors.MeterYellow
-                else -> StudioColors.NeonCyan
+                else -> StudioColors.MeterGreen
             }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .clip(RoundedCornerShape(1.dp))
-                    .background(if (lit) segColor else Color(0xFF1A1F3D))
+                    .background(if (lit) segColor else StudioColors.BgControl)
             )
         }
     }

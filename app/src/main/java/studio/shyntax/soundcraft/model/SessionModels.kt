@@ -10,54 +10,55 @@ enum class TrackType(val label: String) {
 }
 
 enum class SynthPreset(val label: String) {
-    SUBTRACTIVE_LEAD("Lead"),
+    MINISYNTH("MiniSynth"),
+    SUPERSAW("SuperSaw"),
+    THREE_X_OSC("3xOsc"),
+    SUB_BASS("808 Sub"),
     WARM_PAD("Warm Pad"),
-    SUB_BASS("Sub Bass"),
     PLUCK("Pluck"),
-    FM_BELL("Bell"),
+    FM_BELL("FM Keys"),
     ANALOG_BRASS("Brass"),
     LUSH_STRINGS("Strings"),
-    DEEP_808("808 Sub"),
-    LOFI_KEYS("Lo-Fi Keys"),
-    RETRO_SQUARE("Retro Sqr")
+    RETRO_SQUARE("Retro Lead")
 }
 
 enum class EffectType(val label: String) {
-    EQ_3BAND("3-Band EQ"),
+    EQ_3BAND("Param EQ"),
+    FILTER("Multi Filter"),
+    SATURATOR("Distortion"),
+    CHORUS("Chorus"),
     COMPRESSOR("Compressor"),
-    SATURATOR("Saturator"),
-    DELAY("Mod Delay"),
-    REVERB("Plate Reverb")
+    DELAY("Tape Delay"),
+    REVERB("Reverb")
 }
 
 enum class EditMode(val label: String) {
-    GRID("Grid"),
-    SLIP("Slip"),
+    GRID("Snap"),
+    SLIP("Free"),
     SHUFFLE("Shuffle")
 }
 
 enum class EditTool(val label: String) {
-    SMART("Smart"),
+    SMART("Select"),
     DRAW("Draw"),
-    SPLIT("Split"),
-    ERASE("Erase")
+    SPLIT("Slice"),
+    ERASE("Delete")
 }
 
 enum class WorkspaceTab(val label: String) {
-    EDIT("Edit"),
-    MIX("Mix"),
-    PIANO("Piano"),
-    DRUMS("Drums"),
-    LIBRARY("Library"),
-    FX("FX")
+    EDIT("Playlist"),
+    DRUMS("Step Seq"),
+    PIANO("Piano Roll"),
+    MIX("Mixer"),
+    LIBRARY("Samples")
 }
 
 enum class DrumPadInfo(val index: Int, val nameLabel: String, val shortLabel: String, val colorHex: Long) {
-    KICK(0, "Kick", "KCK", 0xFFE5484D),
-    SNARE(1, "Snare", "SNR", 0xFFF5A623),
+    KICK(0, "Kick", "KCK", 0xFFFF6B35),
+    SNARE(1, "Snare", "SNR", 0xFFF59E0B),
     CLAP(2, "Clap", "CLP", 0xFFEC4899),
-    CLOSED_HAT(3, "Closed Hat", "CHH", 0xFF2BB6A3),
-    OPEN_HAT(4, "Open Hat", "OHH", 0xFF38BDF8),
+    CLOSED_HAT(3, "Closed Hat", "CHH", 0xFF38BDF8),
+    OPEN_HAT(4, "Open Hat", "OHH", 0xFF22D3EE),
     LOW_TOM(5, "Low Tom", "LTM", 0xFFA78BFA),
     HIGH_TOM(6, "High Tom", "HTM", 0xFF818CF8),
     CRASH(7, "Crash", "CRS", 0xFF34D399)
@@ -74,26 +75,37 @@ data class PluginParamSpec(
 
 fun effectParamSpecs(type: EffectType): List<PluginParamSpec> = when (type) {
     EffectType.EQ_3BAND -> listOf(
-        PluginParamSpec("low", "Low Gain", -12f, 12f, 0f, "dB"),
-        PluginParamSpec("mid", "Mid Gain", -12f, 12f, 0f, "dB"),
-        PluginParamSpec("high", "High Gain", -12f, 12f, 0f, "dB")
+        PluginParamSpec("low", "Low", -12f, 12f, 0f, "dB"),
+        PluginParamSpec("mid", "Mid", -12f, 12f, 0f, "dB"),
+        PluginParamSpec("high", "High", -12f, 12f, 0f, "dB")
     )
-    EffectType.COMPRESSOR -> listOf(
-        PluginParamSpec("threshold", "Threshold", -36f, 0f, -14f, "dB"),
-        PluginParamSpec("ratio", "Ratio", 1f, 16f, 4f, ":1"),
-        PluginParamSpec("makeup", "Makeup", 0f, 18f, 3f, "dB")
+    EffectType.FILTER -> listOf(
+        PluginParamSpec("cutoff", "Cutoff", 120f, 12000f, 2400f, "Hz"),
+        PluginParamSpec("resonance", "Reso", 0f, 0.85f, 0.25f, ""),
+        PluginParamSpec("mode", "Mode (LP/BP/HP)", 0f, 2f, 0f, "")
     )
     EffectType.SATURATOR -> listOf(
-        PluginParamSpec("drive", "Drive", 0f, 100f, 25f, "%"),
+        PluginParamSpec("drive", "Drive", 0f, 100f, 30f, "%"),
+        PluginParamSpec("tone", "Tone", 0f, 100f, 25f, "%"),
         PluginParamSpec("mix", "Mix", 0f, 100f, 50f, "%")
+    )
+    EffectType.CHORUS -> listOf(
+        PluginParamSpec("rate", "Rate", 0.2f, 6.0f, 1.4f, "Hz"),
+        PluginParamSpec("depth", "Depth", 0f, 100f, 45f, "%"),
+        PluginParamSpec("mix", "Mix", 0f, 100f, 35f, "%")
+    )
+    EffectType.COMPRESSOR -> listOf(
+        PluginParamSpec("threshold", "Thresh", -36f, 0f, -14f, "dB"),
+        PluginParamSpec("ratio", "Ratio", 1f, 16f, 4f, ":1"),
+        PluginParamSpec("makeup", "Gain", 0f, 18f, 3f, "dB")
     )
     EffectType.DELAY -> listOf(
         PluginParamSpec("time", "Time", 60f, 750f, 333f, "ms"),
-        PluginParamSpec("feedback", "Feedback", 0f, 85f, 35f, "%"),
+        PluginParamSpec("feedback", "Fdbk", 0f, 85f, 35f, "%"),
         PluginParamSpec("mix", "Mix", 0f, 100f, 25f, "%")
     )
     EffectType.REVERB -> listOf(
-        PluginParamSpec("size", "Size", 10f, 100f, 55f, "%"),
+        PluginParamSpec("size", "Room", 10f, 100f, 55f, "%"),
         PluginParamSpec("damping", "Damp", 0f, 100f, 40f, "%"),
         PluginParamSpec("mix", "Mix", 0f, 100f, 28f, "%")
     )
@@ -180,7 +192,12 @@ data class Track(
     val muted: Boolean = false,
     val solo: Boolean = false,
     val recordEnabled: Boolean = false,
-    val synthPreset: SynthPreset = SynthPreset.SUBTRACTIVE_LEAD,
+    val synthPreset: SynthPreset = SynthPreset.MINISYNTH,
+    val synthCutoff: Float = 0.62f,
+    val synthResonance: Float = 0.22f,
+    val synthAttack: Float = 0.01f,
+    val synthRelease: Float = 0.24f,
+    val synthDetune: Float = 0.30f,
     val sendReverb: Float = 0.15f,
     val inserts: List<PluginInsert> = emptyList(),
     val clips: List<Clip> = emptyList()
@@ -190,19 +207,20 @@ data class Marker(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
     val beat: Float,
-    val colorHex: Long = 0xFF2BB6A3
+    val colorHex: Long = 0xFFFF8A2B
 )
 
 data class Session(
     val id: String = UUID.randomUUID().toString(),
-    val name: String = "Untitled Session",
-    val bpm: Float = 118f,
+    val name: String = "Untitled Song",
+    val bpm: Float = 124f,
     val timeSigNumerator: Int = 4,
     val timeSigDenominator: Int = 4,
     val loopEnabled: Boolean = true,
     val loopStartBeat: Float = 0f,
     val loopEndBeat: Float = 16f,
     val metronomeEnabled: Boolean = false,
+    val swing: Float = 0f,
     val masterVolumeDb: Float = -1f,
     val masterMuted: Boolean = false,
     val sampleRate: Int = 44100,
@@ -213,14 +231,14 @@ data class Session(
 
 object TrackPalette {
     val colors: List<Long> = listOf(
-        0xFF2DD4BF, // Cyber Teal (Warm Pad)
-        0xFFFF3B4E, // Neon Crimson Red (Drums)
-        0xFFF59E0B, // Neon Amber Orange (Lead)
-        0xFF8B5CF6, // Electric Violet (Sub Bass)
-        0xFF38BDF8, // Neon Cyan (Vocal/Audio)
-        0xFF34D399, // Neon Emerald
-        0xFFEC4899, // Neon Magenta
-        0xFFA78BFA  // Soft Lavender
+        0xFF2DD4BF, // FL Mint / Teal
+        0xFFFF6B35, // FL Classic Orange-Red (Drums)
+        0xFFF59E0B, // FL Gold / Amber (Lead)
+        0xFF8B5CF6, // FL Violet (Bass)
+        0xFF38BDF8, // FL Sky Cyan (Audio)
+        0xFF34D399, // FL Emerald (Loops)
+        0xFFEC4899, // FL Rose
+        0xFF60A5FA  // FL Blue
     )
 }
 
@@ -523,13 +541,13 @@ object DemoSessionFactory {
                     )
                 ),
                 Track(
-                    name = "Synth",
+                    name = "MiniSynth",
                     type = TrackType.INSTRUMENT,
                     colorHex = TrackPalette.colors[0],
-                    synthPreset = SynthPreset.SUBTRACTIVE_LEAD,
+                    synthPreset = SynthPreset.MINISYNTH,
                     clips = listOf(
                         Clip(
-                            name = "MIDI Clip 1",
+                            name = "Pattern 1",
                             startBeat = 0f,
                             lengthBeats = 8f,
                             colorHex = TrackPalette.colors[0]
@@ -537,7 +555,7 @@ object DemoSessionFactory {
                     )
                 ),
                 Track(
-                    name = "Audio 1",
+                    name = "Audio Rec",
                     type = TrackType.AUDIO,
                     colorHex = TrackPalette.colors[4]
                 )
@@ -591,11 +609,11 @@ object DemoSessionFactory {
         )
         val keysTrack = Track(
             id = "lofi-keys",
-            name = "Lo-Fi Keys",
+            name = "FM Keys",
             type = TrackType.INSTRUMENT,
             colorHex = TrackPalette.colors[0],
             volumeDb = -5.5f,
-            synthPreset = SynthPreset.LOFI_KEYS,
+            synthPreset = SynthPreset.FM_BELL,
             sendReverb = 0.4f,
             inserts = PresetLibrary.fxChainPresets.first { it.id == "fx-dreamy-space" }.inserts,
             clips = listOf(
@@ -610,11 +628,11 @@ object DemoSessionFactory {
         )
         val bassTrack = Track(
             id = "lofi-bass",
-            name = "Deep 808",
+            name = "808 Sub",
             type = TrackType.INSTRUMENT,
             colorHex = TrackPalette.colors[3],
             volumeDb = -4.0f,
-            synthPreset = SynthPreset.DEEP_808,
+            synthPreset = SynthPreset.SUB_BASS,
             inserts = PresetLibrary.fxChainPresets.first { it.id == "fx-warm-bass" }.inserts,
             clips = listOf(
                 Clip(id = "lofi-b1", name = "Sub Roots", startBeat = 0f, lengthBeats = 16f, colorHex = TrackPalette.colors[3], notes = bassNotes)

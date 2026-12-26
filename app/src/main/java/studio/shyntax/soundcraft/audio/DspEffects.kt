@@ -297,6 +297,7 @@ class TrackFxChain(private val sampleRate: Float) {
                     ins.params["mid"] ?: 0f,
                     ins.params["high"] ?: 0f
                 )
+                EffectType.FILTER, EffectType.CHORUS -> Unit // Executed natively inside Rust shyntax_engine
                 EffectType.COMPRESSOR -> compMap.getOrPut(ins.id) { CompressorDsp(sampleRate) }.process(
                     left, right, frames,
                     ins.params["threshold"] ?: -14f,

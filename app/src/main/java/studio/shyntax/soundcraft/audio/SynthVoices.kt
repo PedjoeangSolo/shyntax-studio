@@ -17,7 +17,7 @@ class SynthVoicePool(private val sampleRate: Float, maxVoices: Int = 24) {
         var active = false
         var pitch = 60
         var trackId = ""
-        var preset = SynthPreset.SUBTRACTIVE_LEAD
+        var preset = SynthPreset.MINISYNTH
         var phase = 0.0
         var phase2 = 0.0
         var freq = 440.0
@@ -106,9 +106,7 @@ class SynthVoicePool(private val sampleRate: Float, maxVoices: Int = 24) {
                             v.stage = 2
                         }
                     }
-                    2 -> {
-                        // Sustain
-                    }
+                    2 -> Unit
                     3 -> {
                         v.env -= relStep
                         if (v.env <= 0.0008f) {
@@ -127,13 +125,13 @@ class SynthVoicePool(private val sampleRate: Float, maxVoices: Int = 24) {
                         val tri = (4.0 * abs(p1 - 0.5) - 1.0).toFloat()
                         sine * 0.78f + tri * 0.22f
                     }
-                    SynthPreset.WARM_PAD -> {
+                    SynthPreset.WARM_PAD, SynthPreset.LUSH_STRINGS -> {
                         val saw1 = (2.0 * p1 - 1.0).toFloat()
                         val saw2 = (2.0 * p2 - 1.0).toFloat()
                         val sine = sin(2.0 * PI * p1 * 0.5).toFloat()
                         (saw1 + saw2) * 0.32f + sine * 0.2f
                     }
-                    SynthPreset.SUBTRACTIVE_LEAD -> {
+                    SynthPreset.MINISYNTH, SynthPreset.SUPERSAW, SynthPreset.THREE_X_OSC -> {
                         val saw = (2.0 * p1 - 1.0).toFloat()
                         val sqr = if (p2 < 0.5) 1f else -1f
                         saw * 0.6f + sqr * 0.3f
@@ -152,22 +150,6 @@ class SynthVoicePool(private val sampleRate: Float, maxVoices: Int = 24) {
                         val saw2 = (2.0 * ((p2 * 1.008) % 1.0) - 1.0).toFloat()
                         (saw1 + saw2) * 0.44f
                     }
-                    SynthPreset.LUSH_STRINGS -> {
-                        val saw1 = (2.0 * p1 - 1.0).toFloat()
-                        val saw2 = (2.0 * p2 - 1.0).toFloat()
-                        val sub = sin(2.0 * PI * p1 * 0.5).toFloat()
-                        (saw1 * 0.34f + saw2 * 0.34f + sub * 0.22f)
-                    }
-                    SynthPreset.DEEP_808 -> {
-                        val sine = sin(2.0 * PI * p1).toFloat()
-                        val harm = sin(4.0 * PI * p1).toFloat() * 0.16f
-                        (sine + harm) * 0.9f
-                    }
-                    SynthPreset.LOFI_KEYS -> {
-                        val sine = sin(2.0 * PI * p1).toFloat()
-                        val tri = (4.0 * abs(p2 - 0.5) - 1.0).toFloat()
-                        sine * 0.65f + tri * 0.35f
-                    }
                     SynthPreset.RETRO_SQUARE -> {
                         val sq1 = if (p1 < 0.5) 1f else -1f
                         val sq2 = if (p2 < 0.25) 1f else -1f
@@ -175,7 +157,6 @@ class SynthVoicePool(private val sampleRate: Float, maxVoices: Int = 24) {
                     }
                 }
 
-                // Simple one-pole low-pass filter modulated by envelope
                 val alpha = (cutoff * (0.35f + 0.65f * v.env)).coerceIn(0.02f, 0.95f)
                 v.filterLp += alpha * (raw - v.filterLp)
                 val sample = v.filterLp * v.env * v.velocity * gain
@@ -199,15 +180,15 @@ class SynthVoicePool(private val sampleRate: Float, maxVoices: Int = 24) {
     )
 
     private fun presetParams(preset: SynthPreset): PresetParams = when (preset) {
-        SynthPreset.SUBTRACTIVE_LEAD -> PresetParams(0.008f, 0.14f, 0.55f, 0.18f, 0.28f, 0.48f)
+        SynthPreset.MINISYNTH -> PresetParams(0.008f, 0.14f, 0.55f, 0.18f, 0.28f, 0.48f)
+        SynthPreset.SUPERSAW -> PresetParams(0.014f, 0.22f, 0.72f, 0.28f, 0.24f, 0.58f)
+        SynthPreset.THREE_X_OSC -> PresetParams(0.006f, 0.14f, 0.60f, 0.16f, 0.27f, 0.52f)
         SynthPreset.WARM_PAD -> PresetParams(0.28f, 0.45f, 0.72f, 0.65f, 0.18f, 0.16f)
         SynthPreset.SUB_BASS -> PresetParams(0.006f, 0.12f, 0.75f, 0.14f, 0.36f, 0.22f)
         SynthPreset.PLUCK -> PresetParams(0.004f, 0.18f, 0.12f, 0.24f, 0.32f, 0.55f)
         SynthPreset.FM_BELL -> PresetParams(0.003f, 0.55f, 0.08f, 0.60f, 0.26f, 0.70f)
         SynthPreset.ANALOG_BRASS -> PresetParams(0.045f, 0.18f, 0.68f, 0.25f, 0.24f, 0.38f)
         SynthPreset.LUSH_STRINGS -> PresetParams(0.36f, 0.50f, 0.78f, 0.72f, 0.17f, 0.20f)
-        SynthPreset.DEEP_808 -> PresetParams(0.004f, 0.38f, 0.55f, 0.35f, 0.40f, 0.18f)
-        SynthPreset.LOFI_KEYS -> PresetParams(0.012f, 0.32f, 0.42f, 0.36f, 0.28f, 0.26f)
         SynthPreset.RETRO_SQUARE -> PresetParams(0.005f, 0.16f, 0.48f, 0.14f, 0.23f, 0.42f)
     }
 }
