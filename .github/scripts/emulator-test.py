@@ -89,8 +89,11 @@ def main():
     tap_rel(0.760, 0.463, wait=1.5, label="Got it")
     hashes = {"Edit": screenshot("01-edit-awal")}
     for i, tab in enumerate(["Mix", "Piano", "Drums", "Library", "FX"], start=2):
-        tap_rel(TABS[tab], TAB_Y, label=f"tab {tab}")
+        tap_rel(TABS[tab], TAB_Y, wait=3, label=f"tab {tab}")
         hashes[tab] = screenshot(f"{i:02d}-tab-{tab.lower()}")
+        if hashes[tab] in [v for k, v in hashes.items() if k != tab]:
+            tap_rel(TABS[tab], TAB_Y, wait=3, label=f"tab {tab} (retry)")
+            hashes[tab] = screenshot(f"{i:02d}-tab-{tab.lower()}")
         step(f"tab-{tab}", bool(hashes[tab]) and hashes[tab] not in
              [v for k, v in hashes.items() if k != tab] and bool(app_pid()),
              "screenshot unique" )
@@ -108,14 +111,14 @@ def main():
     # refined from the 05-tab-library screenshot of the previous run.
     tap_rel(TABS["Library"], TAB_Y, label="tab Library")
     screenshot("08-library")
-    tap_rel(0.42, 0.27, wait=3, label="demo button (est.)")
+    tap_rel(0.545, 0.245, wait=3, label="demo Jakarta Lo-Fi")
     h_demo = screenshot("09-demo-dimuat")
     step("load-demo", bool(h_demo) and bool(app_pid()))
     tap_rel(*PLAY, wait=4, label="Play demo")
     screenshot("10-demo-playing")
     tap_rel(*STOP, wait=1, label="Stop")
     tap_rel(TABS["Library"], TAB_Y, label="tab Library")
-    tap_rel(0.20, 0.50, wait=2, label="sample card (est.)")
+    tap_rel(0.20, 0.345, wait=2, label="sample card Punch Kick")
     screenshot("11-preview-sample")
     step("preview-sample", bool(app_pid()))
 
