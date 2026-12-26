@@ -196,7 +196,7 @@ fun DrumSequencerView(
                         for (s in 0..15) {
                             val active = pattern.isActive(pad.index, s)
                             val isPlayhead = s == activeStep
-                            val beatGroupBg = if ((s / 4) % 2 == 0) Color(0xFF1D222B) else Color(0xFF161A21)
+                            val beatGroupBg = if ((s / 4) % 2 == 0) Color(0xFF1A1F3C) else Color(0xFF12162C)
                             Box(
                                 modifier = Modifier
                                     .weight(1f)

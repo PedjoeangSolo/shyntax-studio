@@ -97,13 +97,13 @@ fun LibraryBrowserView(
             )
             Column {
                 Text(
-                    text = "Core Audio Library",
+                    text = "Shyntax Audio Library",
                     color = StudioColors.TextPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Lintas platform · 44.1 kHz WAV (${items.size} aset)",
+                    text = "44.1 kHz WAV offline (${items.size} aset)",
                     color = StudioColors.TextMuted,
                     fontSize = 9.sp
                 )
@@ -115,15 +115,24 @@ fun LibraryBrowserView(
                 val sel = selectedCategory == cat
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (sel) StudioColors.Teal else StudioColors.BgControl)
-                        .border(1.dp, if (sel) StudioColors.Teal else StudioColors.Border, RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(7.dp))
+                        .then(
+                            if (sel) {
+                                Modifier
+                                    .background(StudioColors.PrimaryGradient)
+                                    .border(1.dp, StudioColors.NeonCyan.copy(alpha = 0.65f), RoundedCornerShape(7.dp))
+                            } else {
+                                Modifier
+                                    .background(StudioColors.BgControl)
+                                    .border(1.dp, StudioColors.Border, RoundedCornerShape(7.dp))
+                            }
+                        )
                         .clickable { selectedCategory = cat }
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = cat,
-                        color = if (sel) Color(0xFF062621) else StudioColors.TextSecondary,
+                        color = if (sel) Color.White else StudioColors.TextSecondary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )

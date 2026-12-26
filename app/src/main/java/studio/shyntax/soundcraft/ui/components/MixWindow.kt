@@ -269,8 +269,8 @@ private fun MasterStrip(
             .width(114.dp)
             .fillMaxHeight()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF1A2226))
-            .border(1.dp, StudioColors.TealDark, RoundedCornerShape(10.dp))
+            .background(Color(0xFF141834))
+            .border(1.dp, StudioColors.NeonCyan.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -280,9 +280,9 @@ private fun MasterStrip(
                 .fillMaxWidth()
                 .height(4.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(StudioColors.Teal)
+                .background(StudioColors.PrimaryGradient)
         )
-        Text("MASTER", color = StudioColors.Teal, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("MASTER", color = StudioColors.NeonCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Text("Stereo Out 1-2", color = StudioColors.TextMuted, fontSize = 9.sp)
         MixerButton(if (muted) "MUTED" else "MUTE", muted, StudioColors.MuteBlue, Modifier.fillMaxWidth(), onToggleMute)
         Row(
@@ -295,7 +295,7 @@ private fun MasterStrip(
                     value = volumeDb,
                     onValueChange = onChangeVolume,
                     valueRange = -48f..6f,
-                    color = StudioColors.Teal
+                    color = StudioColors.NeonCyan
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxHeight().padding(vertical = 8.dp)) {
@@ -305,7 +305,7 @@ private fun MasterStrip(
         }
         Text(
             text = if (volumeDb <= -47.5f) "-∞ dB" else "%+.1f dB".format(volumeDb),
-            color = StudioColors.Teal,
+            color = StudioColors.NeonCyan,
             fontFamily = FontFamily.Monospace,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
@@ -326,7 +326,7 @@ private fun MixerButton(label: String, active: Boolean, color: Color, modifier: 
     ) {
         Text(
             text = label,
-            color = if (active) Color(0xFF0A0C10) else StudioColors.TextSecondary,
+            color = if (active) Color(0xFF070A16) else StudioColors.TextSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold
         )
@@ -340,7 +340,7 @@ fun LedMeterBar(level: Float, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(3.dp))
-            .background(Color(0xFF0A0C0F))
+            .background(Color(0xFF080A18))
             .padding(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -350,14 +350,14 @@ fun LedMeterBar(level: Float, modifier: Modifier = Modifier) {
             val segColor = when {
                 i >= 13 -> StudioColors.MeterRed
                 i >= 10 -> StudioColors.MeterYellow
-                else -> StudioColors.MeterGreen
+                else -> StudioColors.NeonCyan
             }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .clip(RoundedCornerShape(1.dp))
-                    .background(if (lit) segColor else Color(0xFF1D2229))
+                    .background(if (lit) segColor else Color(0xFF1A1F3D))
             )
         }
     }

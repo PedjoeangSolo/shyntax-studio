@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,15 +37,18 @@ import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -54,13 +59,17 @@ import studio.shyntax.soundcraft.model.Clip
 import studio.shyntax.soundcraft.model.EditMode
 import studio.shyntax.soundcraft.model.EditTool
 import studio.shyntax.soundcraft.model.Session
+import studio.shyntax.soundcraft.model.SynthPreset
 import studio.shyntax.soundcraft.model.Track
 import studio.shyntax.soundcraft.model.TrackType
-import studio.shyntax.soundcraft.model.WorkspaceTab
 import studio.shyntax.soundcraft.ui.theme.StudioColors
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.sin
 
-private val TRACK_HEADER_WIDTH = 196.dp
-private val TRACK_ROW_HEIGHT = 76.dp
+private val TRACK_HEADER_WIDTH = 208.dp
+private val TRACK_ROW_HEIGHT = 86.dp
 private val RULER_HEIGHT = 34.dp
 
 @Composable
@@ -99,57 +108,85 @@ fun EditWindow(
     val timelineWidthDp = (totalBeats * pixelsPerBeat).dp
 
     Column(modifier = Modifier.fillMaxSize().background(StudioColors.BgCanvas)) {
-        // Edit toolbar
+        // Neon Glass Edit Toolbar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(38.dp)
-                .background(StudioColors.BgSurface)
-                .border(1.dp, StudioColors.Border)
-                .padding(horizontal = 8.dp),
+                .height(44.dp)
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xFF12152B), Color(0xFF0E1023)))
+                )
+                .border(0.5.dp, StudioColors.Border)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             // Modes (Grid / Slip / Shuffle)
             EditMode.entries.forEach { mode ->
                 val sel = mode == editMode
-                SmallToolbarChip(
+                NeonToolbarChip(
                     label = mode.label,
                     selected = sel,
-                    accent = StudioColors.Teal,
+                    borderBrush = Brush.horizontalGradient(listOf(StudioColors.NeonCyan, StudioColors.NeonBlue)),
+                    selectedBg = StudioColors.NeonCyan.copy(alpha = 0.16f),
+                    selectedText = StudioColors.NeonCyan,
                     onClick = { onSelectMode(mode) }
                 )
             }
-            Box(Modifier.width(1.dp).height(20.dp).background(StudioColors.Border))
-            // Tools
+
+            // Luminous vertical divider
+            Box(
+                Modifier
+                    .width(1.5.dp)
+                    .height(22.dp)
+                    .background(
+                        Brush.verticalGradient(listOf(StudioColors.NeonViolet, StudioColors.NeonMagenta))
+                    )
+            )
+
+            // Tools (Smart / Draw / Split / Erase)
             EditTool.entries.forEach { tool ->
                 val sel = tool == editTool
-                SmallToolbarChip(
+                NeonToolbarChip(
                     label = tool.label,
                     selected = sel,
-                    accent = StudioColors.SoloAmber,
+                    borderBrush = StudioColors.SmartToolBorderGradient,
+                    selectedBg = StudioColors.NeonViolet.copy(alpha = 0.22f),
+                    selectedText = Color.White,
                     onClick = { onSelectTool(tool) }
                 )
             }
+
             Box(Modifier.width(1.dp).height(20.dp).background(StudioColors.Border))
-            SmallIconAction(Icons.Default.ContentCut, "Split", onSplitAtPlayhead)
-            SmallIconAction(Icons.Default.ContentCopy, "Dup", onDuplicateClip)
-            SmallIconAction(Icons.Default.BookmarkAdd, "Mark", onAddMarker)
-            Spacer(Modifier.weight(1f))
-            SmallIconAction(Icons.Default.UploadFile, "Import WAV", onImportWav)
-            SmallIconAction(Icons.Default.ZoomOut, "Zoom Out") { onZoom(0.8f) }
-            SmallIconAction(Icons.Default.ZoomIn, "Zoom In") { onZoom(1.25f) }
+
+            GlassIconAction(Icons.Default.ContentCut, "Split", onSplitAtPlayhead)
+            GlassIconAction(Icons.Default.ContentCopy, "Dup", onDuplicateClip)
+            GlassIconAction(Icons.Default.BookmarkAdd, "Mark", onAddMarker)
+
+            Spacer(Modifier.width(8.dp))
+
+            GlassIconAction(Icons.Default.UploadFile, "Import", onImportWav)
+            GlassIconAction(Icons.Default.ZoomOut, "Zoom Out") { onZoom(0.8f) }
+            GlassIconAction(Icons.Default.ZoomIn, "Zoom In") { onZoom(1.25f) }
+
+            // Glowing + Track Primary CTA
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(StudioColors.Teal)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(StudioColors.PrimaryGradient)
+                    .border(
+                        1.dp,
+                        StudioColors.NeonCyan.copy(alpha = 0.7f),
+                        RoundedCornerShape(8.dp)
+                    )
                     .clickable(onClick = onAddTrack)
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "New Track", tint = Color(0xFF062621), modifier = Modifier.size(14.dp))
-                Text("Track", color = Color(0xFF062621), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.Add, contentDescription = "New Track", tint = Color.White, modifier = Modifier.size(14.dp))
+                Text("Track", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -159,17 +196,28 @@ fun EditWindow(
                 modifier = Modifier
                     .width(TRACK_HEADER_WIDTH)
                     .fillMaxHeight()
-                    .background(StudioColors.BgPanel)
-                    .border(1.dp, StudioColors.Border)
-                    .padding(horizontal = 10.dp),
+                    .background(Color(0xFF0E1124))
+                    .border(0.5.dp, StudioColors.Border)
+                    .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Text(
                     text = "TRACKS (${session.tracks.size})",
-                    color = StudioColors.TextMuted,
+                    color = StudioColors.TextSecondary,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
+                    letterSpacing = 1.sp
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(StudioColors.NeonViolet.copy(alpha = 0.6f), Color.Transparent)
+                            )
+                        )
                 )
             }
 
@@ -178,8 +226,8 @@ fun EditWindow(
                     .weight(1f)
                     .fillMaxHeight()
                     .horizontalScroll(hScroll)
-                    .background(Color(0xFF15181E))
-                    .border(1.dp, StudioColors.Border)
+                    .background(Color(0xFF0D1022))
+                    .border(0.5.dp, StudioColors.Border)
             ) {
                 Box(
                     modifier = Modifier
@@ -192,14 +240,18 @@ fun EditWindow(
                             }
                         }
                 ) {
-                    // Loop region highlight
+                    // Glowing cyan-blue loop bar along top of ruler
                     if (session.loopEnabled && session.loopEndBeat > session.loopStartBeat) {
                         Box(
                             modifier = Modifier
                                 .offset(x = (session.loopStartBeat * pixelsPerBeat).dp)
                                 .width(((session.loopEndBeat - session.loopStartBeat) * pixelsPerBeat).dp)
-                                .height(6.dp)
-                                .background(StudioColors.Teal.copy(alpha = 0.75f))
+                                .height(4.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(StudioColors.NeonCyan, StudioColors.NeonBlue, StudioColors.NeonViolet)
+                                    )
+                                )
                         )
                     }
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -209,55 +261,85 @@ fun EditWindow(
                             val x = b * ppbPx
                             val isBar = b % session.timeSigNumerator == 0
                             drawLine(
-                                color = if (isBar) StudioColors.BorderLight else StudioColors.Border,
-                                start = Offset(x, if (isBar) 8f else size.height * 0.55f),
+                                color = if (isBar) StudioColors.BorderLight else StudioColors.Border.copy(alpha = 0.5f),
+                                start = Offset(x, if (isBar) 6f else size.height * 0.6f),
                                 end = Offset(x, size.height),
-                                strokeWidth = if (isBar) 2f else 1f
+                                strokeWidth = if (isBar) 1.6f else 1f
                             )
                         }
                     }
                     val totalBars = (totalBeats / session.timeSigNumerator).toInt()
                     for (bar in 0..totalBars) {
-                        val xDp = (bar * session.timeSigNumerator * pixelsPerBeat + 4f).dp
+                        val xDp = (bar * session.timeSigNumerator * pixelsPerBeat + 5f).dp
                         Text(
                             text = "${bar + 1}",
-                            color = StudioColors.TextSecondary,
+                            color = StudioColors.TextMuted,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 10.sp,
-                            modifier = Modifier.offset(x = xDp, y = 8.dp)
+                            modifier = Modifier.offset(x = xDp, y = 7.dp)
                         )
                     }
-                    // Markers
+                    // Colored Marker badges
                     session.markers.forEach { m ->
+                        val badgeColor = when {
+                            m.name.equals("Intro", ignoreCase = true) -> StudioColors.NeonCyan
+                            m.name.equals("Groove", ignoreCase = true) -> StudioColors.SoloAmber
+                            else -> Color(m.colorHex)
+                        }
                         Box(
                             modifier = Modifier
-                                .offset(x = (m.beat * pixelsPerBeat).dp, y = 18.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(Color(m.colorHex).copy(alpha = 0.85f))
-                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                                .offset(x = (m.beat * pixelsPerBeat + 2f).dp, y = 15.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(badgeColor)
+                                .padding(horizontal = 6.dp, vertical = 1.5.dp)
                         ) {
-                            Text(m.name, color = Color(0xFF0A0C10), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = m.name,
+                                color = Color(0xFF090B16),
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         }
                     }
-                    // Playhead handle
-                    Box(
+                    // Playhead shield handle in ruler
+                    Canvas(
                         modifier = Modifier
-                            .offset(x = (playheadBeat * pixelsPerBeat - 4f).dp)
-                            .width(8.dp)
+                            .offset(x = (playheadBeat * pixelsPerBeat - 6f).dp)
+                            .width(12.dp)
                             .height(RULER_HEIGHT)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(StudioColors.Teal)
+                        val cx = size.width / 2f
+                        // Glow cap
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(StudioColors.NeonCyan.copy(alpha = 0.7f), Color.Transparent),
+                                center = Offset(cx, 6.dp.toPx()),
+                                radius = 9.dp.toPx()
+                            ),
+                            center = Offset(cx, 6.dp.toPx()),
+                            radius = 9.dp.toPx()
+                        )
+                        val shield = Path().apply {
+                            moveTo(cx - 5.dp.toPx(), 0f)
+                            lineTo(cx + 5.dp.toPx(), 0f)
+                            lineTo(cx + 5.dp.toPx(), 8.dp.toPx())
+                            lineTo(cx, 13.dp.toPx())
+                            lineTo(cx - 5.dp.toPx(), 8.dp.toPx())
+                            close()
+                        }
+                        drawPath(shield, color = Color(0xFF7C8BFF))
+                        drawLine(
+                            color = Color.White,
+                            start = Offset(cx, 12.dp.toPx()),
+                            end = Offset(cx, size.height),
+                            strokeWidth = 2f
                         )
                     }
                 }
             }
         }
 
-        // Tracks area
+        // Tracks Area
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -283,7 +365,7 @@ fun EditWindow(
                 }
             }
 
-            // Right Timeline Grid + Clips
+            // Right Timeline Grid + Neon Clips + Playhead Beam
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -298,9 +380,9 @@ fun EditWindow(
                                     .width(timelineWidthDp)
                                     .height(TRACK_ROW_HEIGHT)
                                     .background(
-                                        if (isSelected) Color(0xFF19202A) else StudioColors.BgCanvas
+                                        if (isSelected) Color(0xFF12162E) else StudioColors.BgCanvas
                                     )
-                                    .border(0.5.dp, StudioColors.Border.copy(alpha = 0.7f))
+                                    .border(0.5.dp, StudioColors.Border.copy(alpha = 0.65f))
                                     .pointerInput(track.id, editTool, pixelsPerBeat) {
                                         detectTapGestures { offset ->
                                             val beat = offset.x / (pixelsPerBeat * density)
@@ -313,17 +395,17 @@ fun EditWindow(
                                         }
                                     }
                             ) {
-                                // Grid lines
+                                // Subtle cyber grid lines
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     val ppbPx = pixelsPerBeat * density
                                     for (b in 0..totalBeats.toInt()) {
                                         val x = b * ppbPx
                                         val isBar = b % session.timeSigNumerator == 0
                                         drawLine(
-                                            color = if (isBar) StudioColors.Border else StudioColors.Border.copy(alpha = 0.35f),
+                                            color = if (isBar) StudioColors.Border.copy(alpha = 0.75f) else StudioColors.Border.copy(alpha = 0.28f),
                                             start = Offset(x, 0f),
                                             end = Offset(x, size.height),
-                                            strokeWidth = if (isBar) 1.5f else 1f
+                                            strokeWidth = if (isBar) 1.2f else 0.8f
                                         )
                                     }
                                 }
@@ -353,14 +435,36 @@ fun EditWindow(
                         }
                     }
 
-                    // Playhead line spanning all tracks
-                    Box(
+                    // Glowing Neon Laser Playhead Beam spanning all tracks
+                    Canvas(
                         modifier = Modifier
-                            .offset(x = (playheadBeat * pixelsPerBeat).dp)
-                            .width(2.dp)
+                            .offset(x = (playheadBeat * pixelsPerBeat - 8f).dp)
+                            .width(16.dp)
                             .height(TRACK_ROW_HEIGHT * session.tracks.size)
-                            .background(StudioColors.Teal)
-                    )
+                    ) {
+                        val cx = size.width / 2f
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    StudioColors.NeonIndigo.copy(alpha = 0.40f),
+                                    StudioColors.NeonCyan.copy(alpha = 0.85f),
+                                    Color.White,
+                                    StudioColors.NeonCyan.copy(alpha = 0.85f),
+                                    StudioColors.NeonIndigo.copy(alpha = 0.40f),
+                                    Color.Transparent
+                                )
+                            ),
+                            topLeft = Offset.Zero,
+                            size = size
+                        )
+                        drawLine(
+                            color = Color.White,
+                            start = Offset(cx, 0f),
+                            end = Offset(cx, size.height),
+                            strokeWidth = 2.2f
+                        )
+                    }
                 }
             }
         }
@@ -384,24 +488,32 @@ private fun TrackHeaderCard(
         modifier = Modifier
             .width(TRACK_HEADER_WIDTH)
             .height(TRACK_ROW_HEIGHT)
-            .background(if (isSelected) StudioColors.BgElevated else StudioColors.BgPanel)
-            .border(0.5.dp, if (isSelected) accent.copy(alpha = 0.7f) else StudioColors.Border)
+            .background(
+                if (isSelected) {
+                    Brush.horizontalGradient(listOf(accent.copy(alpha = 0.14f), Color(0xFF141831)))
+                } else {
+                    Brush.horizontalGradient(listOf(Color(0xFF111428), Color(0xFF0E1021)))
+                }
+            )
+            .border(0.5.dp, if (isSelected) accent.copy(alpha = 0.65f) else StudioColors.Border)
             .clickable(onClick = onSelect)
     ) {
-        // Color stripe
+        // Left neon accent stripe
         Box(
             modifier = Modifier
-                .width(5.dp)
+                .width(4.dp)
                 .fillMaxHeight()
                 .background(accent)
         )
+
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .padding(horizontal = 7.dp, vertical = 5.dp),
+                .padding(horizontal = 9.dp, vertical = 7.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
+            // Row 1: Icon + Track Name + Delete
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -409,7 +521,7 @@ private fun TrackHeaderCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
@@ -420,13 +532,13 @@ private fun TrackHeaderCard(
                         },
                         contentDescription = null,
                         tint = accent,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = track.name,
-                        color = StudioColors.TextPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -434,17 +546,18 @@ private fun TrackHeaderCard(
                 Icon(
                     imageVector = Icons.Default.Delete,
                     contentDescription = "Delete Track",
-                    tint = StudioColors.TextMuted.copy(alpha = 0.6f),
+                    tint = StudioColors.TextMuted.copy(alpha = 0.55f),
                     modifier = Modifier
                         .size(14.dp)
                         .clickable(onClick = onDelete)
                 )
             }
 
-            // M / S / R buttons
+            // Row 2: M / S / R pills + dB readout
             Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 TrackTogglePill("M", track.muted, StudioColors.MuteBlue, onToggleMute)
                 TrackTogglePill("S", track.solo, StudioColors.SoloAmber, onToggleSolo)
@@ -453,46 +566,122 @@ private fun TrackHeaderCard(
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = if (track.volumeDb <= -59f) "-∞" else "%+.0fdB".format(track.volumeDb),
-                    color = StudioColors.TextMuted,
+                    text = if (track.volumeDb <= -47.5f) "-∞ dB" else "%+.0f dB".format(track.volumeDb),
+                    color = StudioColors.TextSecondary,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 9.sp
+                    fontSize = 9.5.sp
                 )
             }
 
-            // Compact Volume Slider
-            Slider(
-                value = track.volumeDb,
-                onValueChange = onChangeVolume,
-                valueRange = -48f..6f,
-                colors = SliderDefaults.colors(
-                    thumbColor = accent,
-                    activeTrackColor = accent,
-                    inactiveTrackColor = StudioColors.BgCanvas
-                ),
-                modifier = Modifier.height(18.dp)
+            // Row 3: Thick Neon Capsule Volume Bar + Mini Spectrum Meter + LED Dot
+            Row(
+                modifier = Modifier.fillMaxWidth().height(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                NeonVolumeBar(
+                    volumeDb = track.volumeDb,
+                    accent = accent,
+                    onChangeVolume = onChangeVolume,
+                    modifier = Modifier.weight(1.35f).fillMaxHeight()
+                )
+                MiniSpectrumMeter(
+                    level = peak,
+                    accent = accent,
+                    modifier = Modifier.weight(0.95f).fillMaxHeight()
+                )
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(if (track.muted) StudioColors.TextMuted else accent)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NeonVolumeBar(
+    volumeDb: Float,
+    accent: Color,
+    onChangeVolume: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val norm = ((volumeDb + 48f) / 54f).coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .pointerInput(accent) {
+                detectTapGestures { pos ->
+                    val frac = (pos.x / size.width.toFloat()).coerceIn(0f, 1f)
+                    onChangeVolume(-48f + frac * 54f)
+                }
+            }
+            .pointerInput(accent) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    val frac = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                    onChangeVolume(-48f + frac * 54f)
+                }
+            }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val trackH = size.height * 0.72f
+            val top = (size.height - trackH) / 2f
+            val radius = CornerRadius(trackH / 2f, trackH / 2f)
+
+            // Dark background slot
+            drawRoundRect(
+                color = Color(0xFF1A1F3C),
+                topLeft = Offset(0f, top),
+                size = Size(size.width, trackH),
+                cornerRadius = radius
+            )
+
+            val fillW = (size.width * norm).coerceAtLeast(trackH)
+            drawRoundRect(
+                brush = Brush.horizontalGradient(listOf(accent.copy(alpha = 0.85f), accent)),
+                topLeft = Offset(0f, top),
+                size = Size(fillW.coerceAtMost(size.width), trackH),
+                cornerRadius = radius
+            )
+
+            // Crisp vertical slider cap
+            val capX = (size.width * norm).coerceIn(3f, size.width - 3f)
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.92f),
+                topLeft = Offset(capX - 2f, 1f),
+                size = Size(4f, size.height - 2f),
+                cornerRadius = CornerRadius(2f, 2f)
             )
         }
-        // Mini peak meter on header right edge
-        Box(
-            modifier = Modifier
-                .width(5.dp)
-                .fillMaxHeight()
-                .background(Color(0xFF0E1014))
-        ) {
-            val h = peak.coerceIn(0f, 1f)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(h)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        when {
-                            h > 0.9f -> StudioColors.MeterRed
-                            h > 0.7f -> StudioColors.MeterYellow
-                            else -> StudioColors.MeterGreen
-                        }
-                    )
+    }
+}
+
+@Composable
+private fun MiniSpectrumMeter(
+    level: Float,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val clamped = level.coerceIn(0f, 1f)
+    Canvas(modifier = modifier) {
+        val barCount = 12
+        val gap = 2f
+        val barW = ((size.width - gap * (barCount - 1)) / barCount).coerceAtLeast(1.5f)
+        for (i in 0 until barCount) {
+            val x = i * (barW + gap)
+            val threshold = (i + 1).toFloat() / barCount
+            val active = clamped >= threshold * 0.85f
+            val idleH = size.height * (0.25f + 0.15f * sin(i * 0.9f).coerceAtLeast(0f))
+            val activeH = size.height * (0.45f + 0.55f * ((1f - abs(i - 3.5f) / 8f).coerceIn(0.2f, 1f)))
+            val h = if (active) activeH else idleH
+            val y = size.height - h
+            drawRoundRect(
+                color = if (active) accent else Color(0xFF23284A),
+                topLeft = Offset(x, y),
+                size = Size(barW, h),
+                cornerRadius = CornerRadius(1.5f, 1.5f)
             )
         }
     }
@@ -511,14 +700,22 @@ private fun TimelineClipBlock(
     Box(
         modifier = Modifier
             .offset(x = (clip.startBeat * pixelsPerBeat).dp, y = 4.dp)
-            .width((clip.lengthBeats * pixelsPerBeat).dp.coerceAtLeast(24.dp))
+            .width((clip.lengthBeats * pixelsPerBeat).dp.coerceAtLeast(28.dp))
             .height(TRACK_ROW_HEIGHT - 8.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(color.copy(alpha = if (clip.muted) 0.14f else 0.28f))
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        color.copy(alpha = if (clip.muted) 0.08f else 0.28f),
+                        color.copy(alpha = if (clip.muted) 0.05f else 0.12f),
+                        Color(0xFF0C0F22).copy(alpha = 0.88f)
+                    )
+                )
+            )
             .border(
-                width = if (isSelected) 2.dp else 1.dp,
-                color = if (isSelected) Color.White else color.copy(alpha = 0.85f),
-                shape = RoundedCornerShape(6.dp)
+                width = if (isSelected) 1.8.dp else 1.2.dp,
+                color = if (isSelected) Color.White else color.copy(alpha = 0.88f),
+                shape = RoundedCornerShape(8.dp)
             )
             .pointerInput(clip.id) {
                 detectTapGestures(
@@ -527,145 +724,234 @@ private fun TimelineClipBlock(
                 )
             }
     ) {
-        // Header strip
+        // Translucent Neon Header Band
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(16.dp)
-                .background(color.copy(alpha = 0.85f))
-                .padding(horizontal = 5.dp),
+                .height(18.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(color.copy(alpha = 0.42f), color.copy(alpha = 0.18f))
+                    )
+                )
+                .padding(horizontal = 7.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
                 text = clip.name,
-                color = Color(0xFF0A0C10),
-                fontSize = 9.sp,
+                color = Color.White,
+                fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
-        // Content preview (waveform / MIDI notes / drum hits)
+        // Luminous Layered Waveform Preview
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 18.dp, bottom = 3.dp, start = 3.dp, end = 3.dp)
+                .padding(top = 19.dp, bottom = 4.dp, start = 4.dp, end = 4.dp)
         ) {
-            when (track.type) {
-                TrackType.AUDIO -> {
-                    val peaks = clip.waveformPeaks
-                    if (peaks.isNotEmpty()) {
-                        val w = size.width / peaks.size
-                        val mid = size.height / 2f
-                        peaks.forEachIndexed { idx, p ->
-                            val hh = (p * mid).coerceAtLeast(1.5f)
-                            drawLine(
-                                color = color.copy(alpha = 0.95f),
-                                start = Offset(idx * w, mid - hh),
-                                end = Offset(idx * w, mid + hh),
-                                strokeWidth = maxOf(1.5f, w * 0.7f)
-                            )
-                        }
+            val midY = size.height / 2f
+            // Subtle center axis line
+            drawLine(
+                color = color.copy(alpha = 0.35f),
+                start = Offset(0f, midY),
+                end = Offset(size.width, midY),
+                strokeWidth = 1f
+            )
+
+            val peaks = buildVisualWaveform(track, clip, buckets = 96)
+            if (peaks.isEmpty()) return@Canvas
+
+            val stepX = size.width / peaks.size.toFloat()
+            val isSmoothPad = track.type == TrackType.INSTRUMENT &&
+                (track.synthPreset == SynthPreset.WARM_PAD || track.synthPreset == SynthPreset.LUSH_STRINGS)
+
+            if (isSmoothPad) {
+                // Lush double-layered ribbon waveform like Warm Pad "Chords" in screenshot
+                val outerPath = Path().apply {
+                    moveTo(0f, midY)
+                    peaks.forEachIndexed { i, p ->
+                        lineTo(i * stepX, midY - p * midY * 0.92f)
                     }
+                    lineTo(size.width, midY)
+                    for (i in peaks.indices.reversed()) {
+                        lineTo(i * stepX, midY + peaks[i] * midY * 0.92f)
+                    }
+                    close()
                 }
-                TrackType.INSTRUMENT -> {
-                    if (clip.notes.isNotEmpty()) {
-                        val minP = clip.notes.minOf { it.pitch } - 2
-                        val maxP = (clip.notes.maxOf { it.pitch } + 2).coerceAtLeast(minP + 8)
-                        val span = (maxP - minP).toFloat()
-                        clip.notes.forEach { n ->
-                            val x1 = (n.startBeat / clip.lengthBeats) * size.width
-                            val x2 = ((n.startBeat + n.durationBeats) / clip.lengthBeats) * size.width
-                            val y = size.height - ((n.pitch - minP) / span) * size.height
-                            drawLine(
-                                color = Color.White.copy(alpha = 0.88f),
-                                start = Offset(x1.coerceIn(0f, size.width), y.coerceIn(0f, size.height)),
-                                end = Offset(x2.coerceIn(0f, size.width), y.coerceIn(0f, size.height)),
-                                strokeWidth = 4f
-                            )
-                        }
+                val innerPath = Path().apply {
+                    moveTo(0f, midY)
+                    peaks.forEachIndexed { i, p ->
+                        lineTo(i * stepX, midY - p * midY * 0.52f)
                     }
+                    lineTo(size.width, midY)
+                    for (i in peaks.indices.reversed()) {
+                        lineTo(i * stepX, midY + peaks[i] * midY * 0.52f)
+                    }
+                    close()
                 }
-                TrackType.DRUM -> {
-                    val pat = clip.drumPattern ?: return@Canvas
-                    val stepW = size.width / 16f
-                    val rowH = size.height / 8f
-                    for (r in 0..7) {
-                        for (s in 0..15) {
-                            if (pat.isActive(r, s)) {
-                                drawRect(
-                                    color = Color.White.copy(alpha = 0.82f),
-                                    topLeft = Offset(s * stepW + 1f, r * rowH + 1f),
-                                    size = androidx.compose.ui.geometry.Size(
-                                        maxOf(2f, stepW - 2f),
-                                        maxOf(2f, rowH - 2f)
-                                    )
-                                )
-                            }
-                        }
-                    }
+                drawPath(outerPath, color = color.copy(alpha = 0.32f))
+                drawPath(innerPath, color = color.copy(alpha = 0.78f))
+            } else {
+                // Crisp high-definition vertical waveform spikes with luminous core
+                val strokeW = maxOf(1.6f, stepX * 0.62f)
+                peaks.forEachIndexed { i, p ->
+                    val x = i * stepX + stepX * 0.5f
+                    val amp = (p * midY * 0.92f).coerceAtLeast(1.2f)
+                    drawLine(
+                        color = color.copy(alpha = 0.35f),
+                        start = Offset(x, midY - amp),
+                        end = Offset(x, midY + amp),
+                        strokeWidth = strokeW * 1.45f
+                    )
+                    drawLine(
+                        color = color.copy(alpha = 0.96f),
+                        start = Offset(x, midY - amp * 0.85f),
+                        end = Offset(x, midY + amp * 0.85f),
+                        strokeWidth = strokeW * 0.78f
+                    )
                 }
             }
         }
     }
 }
 
+/**
+ * Produces real peaks for audio clips or faithful rhythmic/melodic waveform envelopes
+ * for drum and MIDI clips so every timeline clip displays vivid studio waveforms.
+ */
+private fun buildVisualWaveform(track: Track, clip: Clip, buckets: Int): List<Float> {
+    if (track.type == TrackType.AUDIO) {
+        return clip.waveformPeaks
+    }
+    val out = FloatArray(buckets)
+    when (track.type) {
+        TrackType.DRUM -> {
+            val pat = clip.drumPattern ?: return emptyList()
+            for (i in 0 until buckets) {
+                val frac = i.toFloat() / buckets
+                val totalSteps = (clip.lengthBeats * 4f).coerceAtLeast(16f)
+                val stepF = frac * totalSteps
+                val step = stepF.toInt() % 16
+                val sub = stepF - stepF.toInt()
+                var energy = 0.04f
+                for (r in 0..7) {
+                    if (pat.isActive(r, step)) {
+                        val weight = when (r) {
+                            0 -> 0.96f // Kick
+                            1, 2 -> 0.82f // Snare / Clap
+                            5, 6 -> 0.70f // Toms
+                            7 -> 0.65f // Crash
+                            else -> 0.42f // Hats
+                        }
+                        val decay = if (r == 7 || r == 4) 2.2f else 5.5f
+                        val env = exp(-sub * decay)
+                        val ripple = 0.65f + 0.35f * abs(sin(i * 1.7f + r))
+                        energy = maxOf(energy, weight * env * ripple)
+                    }
+                }
+                out[i] = energy.coerceIn(0.03f, 1f)
+            }
+        }
+        TrackType.INSTRUMENT -> {
+            if (clip.notes.isEmpty()) return emptyList()
+            val len = clip.lengthBeats.coerceAtLeast(1f)
+            val isPad = track.synthPreset == SynthPreset.WARM_PAD || track.synthPreset == SynthPreset.LUSH_STRINGS
+            for (i in 0 until buckets) {
+                val beat = (i.toFloat() / buckets) * len
+                var amp = 0.03f
+                for (n in clip.notes) {
+                    if (beat >= n.startBeat && beat <= n.startBeat + n.durationBeats) {
+                        val rel = ((beat - n.startBeat) / n.durationBeats.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
+                        val vel = (n.velocity / 127f).coerceIn(0.3f, 1f)
+                        val shape = if (isPad) {
+                            sin(rel * PI).toFloat() * 0.85f + 0.15f
+                        } else {
+                            exp(-rel * 3.2f) * (0.65f + 0.35f * abs(sin(i * 2.1f + n.pitch)))
+                        }
+                        amp = maxOf(amp, vel * shape)
+                    }
+                }
+                out[i] = amp.coerceIn(0.03f, 1f)
+            }
+        }
+        TrackType.AUDIO -> Unit
+    }
+    return out.toList()
+}
+
 @Composable
 private fun TrackTogglePill(label: String, active: Boolean, activeColor: Color, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(width = 22.dp, height = 18.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (active) activeColor else StudioColors.BgControl)
-            .border(1.dp, if (active) activeColor else StudioColors.Border, RoundedCornerShape(4.dp))
+            .size(width = 24.dp, height = 20.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(if (active) activeColor.copy(alpha = 0.9f) else Color(0xFF191E39))
+            .border(1.dp, if (active) activeColor else StudioColors.Border, RoundedCornerShape(5.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            color = if (active) Color(0xFF0A0C10) else StudioColors.TextSecondary,
-            fontSize = 9.sp,
+            color = if (active) Color(0xFF070A16) else StudioColors.TextSecondary,
+            fontSize = 9.5.sp,
             fontWeight = FontWeight.Bold
         )
     }
 }
 
 @Composable
-private fun SmallToolbarChip(label: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
+private fun NeonToolbarChip(
+    label: String,
+    selected: Boolean,
+    borderBrush: Brush,
+    selectedBg: Color,
+    selectedText: Color,
+    onClick: () -> Unit
+) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(5.dp))
-            .background(if (selected) accent.copy(alpha = 0.22f) else StudioColors.BgControl)
-            .border(1.dp, if (selected) accent else StudioColors.Border, RoundedCornerShape(5.dp))
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (selected) selectedBg else Color(0xFF161A34))
+            .then(
+                if (selected) {
+                    Modifier.border(1.3.dp, borderBrush, RoundedCornerShape(7.dp))
+                } else {
+                    Modifier.border(1.dp, StudioColors.Border, RoundedCornerShape(7.dp))
+                }
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Text(
             text = label,
-            color = if (selected) accent else StudioColors.TextSecondary,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold
+            color = if (selected) selectedText else StudioColors.TextSecondary,
+            fontSize = 10.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
         )
     }
 }
 
 @Composable
-private fun SmallIconAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun GlassIconAction(
+    icon: ImageVector,
     label: String,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(5.dp))
-            .background(StudioColors.BgControl)
+            .clip(RoundedCornerShape(7.dp))
+            .background(Color(0xFF151933))
+            .border(1.dp, StudioColors.Border, RoundedCornerShape(7.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 7.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(icon, contentDescription = label, tint = StudioColors.TextSecondary, modifier = Modifier.size(13.dp))
-        Text(label, color = StudioColors.TextSecondary, fontSize = 9.sp)
+        Text(label, color = StudioColors.TextSecondary, fontSize = 10.sp)
     }
 }

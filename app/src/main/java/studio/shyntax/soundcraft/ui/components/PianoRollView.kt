@@ -142,8 +142,8 @@ fun PianoRollView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(rowHeight)
-                            .background(if (black) Color(0xFF1A1D24) else Color(0xFFE5E7EB))
-                            .border(0.5.dp, Color(0xFF111317))
+                            .background(if (black) Color(0xFF141830) else Color(0xFFE2E8F0))
+                            .border(0.5.dp, Color(0xFF0A0B18))
                             .pointerInput(pitch) {
                                 detectTapGestures(
                                     onPress = {
@@ -158,7 +158,7 @@ fun PianoRollView(
                     ) {
                         Text(
                             text = midiNoteName(pitch),
-                            color = if (black) StudioColors.TextSecondary else Color(0xFF111317),
+                            color = if (black) StudioColors.TextSecondary else Color(0xFF0F172A),
                             fontSize = 9.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = if (isC) FontWeight.Bold else FontWeight.Medium
@@ -180,7 +180,7 @@ fun PianoRollView(
                             Row(
                                 modifier = Modifier
                                     .height(rowHeight)
-                                    .background(if (black) Color(0xFF12151B) else Color(0xFF181C24))
+                                    .background(if (black) Color(0xFF0E1123) else Color(0xFF141831))
                             ) {
                                 for (s in 0 until stepsCount) {
                                     val isBar = s % 16 == 0
@@ -222,7 +222,7 @@ fun PianoRollView(
                                     .height(rowHeight - 4.dp)
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(accent.copy(alpha = 0.92f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(4.dp))
                                     .clickable {
                                         onToggleNote(track.id, clip.id, note.pitch, note.startBeat, note.durationBeats)
                                     }
@@ -231,7 +231,7 @@ fun PianoRollView(
                             ) {
                                 Text(
                                     text = midiNoteName(note.pitch),
-                                    color = Color(0xFF061614),
+                                    color = Color(0xFF070A16),
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -245,9 +245,9 @@ fun PianoRollView(
                         Box(
                             modifier = Modifier
                                 .offset(x = stepWidth * (relPlayhead * 4f))
-                                .width(2.dp)
+                                .width(2.5.dp)
                                 .height(rowHeight * pitches.size)
-                                .background(StudioColors.Teal)
+                                .background(StudioColors.NeonCyan)
                         )
                     }
                 }

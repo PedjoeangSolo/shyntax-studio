@@ -1,13 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="32dp"
-    android:height="32dp"
-    android:viewportWidth="32"
-    android:viewportHeight="32">
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
     <path
-        android:fillColor="#FF2BB6A3"
-        android:pathData="M6,2h20a4,4 0,0 1,4 4v20a4,4 0,0 1,-4 4H6a4,4 0,0 1,-4 -4V6a4,4 0,0 1,4 -4z" />
+        android:fillColor="#FF151936"
+        android:pathData="M7,2h22a5,5 0,0 1,5 5v22a5,5 0,0 1,-5 5H7a5,5 0,0 1,-5 -5V7a5,5 0,0 1,5 -5z" />
     <path
-        android:fillColor="#FF062621"
-        android:pathData="M7,14h2.5v4H7zM11.5,10h2.5v12h-2.5zM16,6.5h2.5v19H16zM20.5,11h2.5v10h-2.5zM25,14.5h2v3h-2z" />
+        android:strokeColor="#FF7C3AED"
+        android:strokeWidth="1.5"
+        android:fillColor="#00000000"
+        android:pathData="M7,2.75h22a4.25,4.25 0,0 1,4.25 4.25v22a4.25,4.25 0,0 1,-4.25 4.25H7a4.25,4.25 0,0 1,-4.25 -4.25V7a4.25,4.25 0,0 1,4.25 -4.25z" />
+    <!-- Stylized glowing neon S mark -->
+    <path
+        android:fillColor="#FF8B5CF6"
+        android:pathData="M26,9.5 L15.5,9.5 L10,16.5 L21.5,16.5 L19.5,20.5 L11.5,20.5 L9.5,26.5 L21,26.5 L26.5,19 L15.5,19 L17.5,15 L24.5,15 Z" />
+    <path
+        android:fillColor="#FF38BDF8"
+        android:pathData="M24.5,10.5 L16,10.5 L12.5,15 L22.5,15 L24.5,10.5 Z M11,25.5 L20,25.5 L23.5,20.5 L13.5,20.5 L11,25.5 Z" />
 </vector>

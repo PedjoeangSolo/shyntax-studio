@@ -213,14 +213,14 @@ data class Session(
 
 object TrackPalette {
     val colors: List<Long> = listOf(
-        0xFF2BB6A3, // SoundCraft teal
-        0xFFE5484D, // Coral red
-        0xFFF5A623, // Warm amber
-        0xFF818CF8, // Indigo
-        0xFF38BDF8, // Sky
-        0xFF34D399, // Emerald
-        0xFFEC4899, // Rose
-        0xFFA78BFA  // Violet
+        0xFF2DD4BF, // Cyber Teal (Warm Pad)
+        0xFFFF3B4E, // Neon Crimson Red (Drums)
+        0xFFF59E0B, // Neon Amber Orange (Lead)
+        0xFF8B5CF6, // Electric Violet (Sub Bass)
+        0xFF38BDF8, // Neon Cyan (Vocal/Audio)
+        0xFF34D399, // Neon Emerald
+        0xFFEC4899, // Neon Magenta
+        0xFFA78BFA  // Soft Lavender
     )
 }
 
