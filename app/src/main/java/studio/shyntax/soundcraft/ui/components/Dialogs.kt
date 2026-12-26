@@ -63,7 +63,10 @@ fun NewTrackDialog(
         containerColor = StudioColors.BgPanel,
         title = { Text("New Track", color = StudioColors.TextPrimary, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -78,24 +81,21 @@ fun NewTrackDialog(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(if (sel) StudioColors.Teal else StudioColors.BgControl)
+                                .background(if (sel) StudioColors.NeonViolet else StudioColors.BgControl)
                                 .clickable { type = t }
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Text(t.label, color = if (sel) Color(0xFF062621) else StudioColors.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(t.label, color = if (sel) Color.White else StudioColors.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
                 if (type == TrackType.INSTRUMENT) {
-                    Text("Preset Synth", color = StudioColors.TextSecondary, fontSize = 11.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        SynthPreset.entries.take(3).forEach { p ->
-                            PresetPickChip(p.label, p == preset) { preset = p }
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        SynthPreset.entries.drop(3).forEach { p ->
-                            PresetPickChip(p.label, p == preset) { preset = p }
+                    Text("Preset Synth (${SynthPreset.entries.size})", color = StudioColors.TextSecondary, fontSize = 11.sp)
+                    SynthPreset.entries.chunked(3).forEach { chunk ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            chunk.forEach { p ->
+                                PresetPickChip(p.label, p == preset) { preset = p }
+                            }
                         }
                     }
                 }
@@ -206,6 +206,7 @@ fun SessionManagerDialog(
 
 @Composable
 fun BounceDialog(
+    sampleRate: Int,
     isBouncing: Boolean,
     report: BounceReport?,
     onDismiss: () -> Unit,
@@ -221,7 +222,11 @@ fun BounceDialog(
         title = { Text("Bounce Mix to WAV", color = StudioColors.TextPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Render stereo 16-bit PCM WAV (44.1 kHz).", color = StudioColors.TextSecondary, fontSize = 11.sp)
+                Text(
+                    text = "Render stereo 16-bit PCM WAV (%.1f kHz).".format(sampleRate / 1000f),
+                    color = StudioColors.TextSecondary,
+                    fontSize = 11.sp
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = useLoop, onCheckedChange = { useLoop = it })
                     Text("Gunakan rentang Loop", color = StudioColors.TextPrimary, fontSize = 12.sp)

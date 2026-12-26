@@ -53,19 +53,26 @@ data class RecordedTake(
 
 private sealed interface LiveEvent {
     data class NoteOn(val trackId: String, val pitch: Int, val preset: SynthPreset, val velocity: Int) : LiveEvent
+    data class NoteShort(
+        val trackId: String,
+        val pitch: Int,
+        val preset: SynthPreset,
+        val velocity: Int,
+        val durationMs: Int
+    ) : LiveEvent
     data class NoteOff(val trackId: String, val pitch: Int) : LiveEvent
-    data class DrumHit(val pad: DrumPadInfo, val velocity: Float) : LiveEvent
-    data class PreviewAudio(val samples: FloatArray) : LiveEvent
+    data class DrumHit(val trackId: String, val pad: DrumPadInfo, val velocity: Float) : LiveEvent
+    data class PreviewAudio(val samples: FloatArray, val srcSampleRate: Int) : LiveEvent
 }
 
 class AudioEngine(
     val sampleRate: Int = 44100,
     preferredFramesPerBuffer: Int = 256
 ) {
-    // Use low-latency block size aligned to device buffer (clamped to safe DSP range).
     private val blockSize: Int = preferredFramesPerBuffer.coerceIn(128, 512)
     private val running = AtomicBoolean(false)
     private val playing = AtomicBoolean(false)
+    private val suspended = AtomicBoolean(false)
     private val sessionRef = AtomicReference(Session())
     private val liveEvents = ConcurrentLinkedQueue<LiveEvent>()
     private val audioCache = ConcurrentHashMap<String, DecodedAudio>()
@@ -94,6 +101,7 @@ class AudioEngine(
 
     fun start() {
         if (running.getAndSet(true)) return
+        suspended.set(false)
         audioThread = Thread(::runAudioLoop, "SoundCraft-Audio").apply {
             priority = Thread.MAX_PRIORITY
             start()
@@ -102,13 +110,24 @@ class AudioEngine(
 
     fun stop() {
         playing.set(false)
+        suspended.set(false)
         running.set(false)
         stopRecording()
         audioThread?.join(500)
         audioThread = null
     }
 
+    fun suspendAudio() {
+        playing.set(false)
+        suspended.set(true)
+    }
+
+    fun resumeAudio() {
+        suspended.set(false)
+    }
+
     fun play() {
+        suspended.set(false)
         playing.set(true)
     }
 
@@ -131,25 +150,40 @@ class AudioEngine(
         liveEvents.add(LiveEvent.NoteOn(trackId, pitch, preset, velocity))
     }
 
+    fun noteShort(trackId: String, pitch: Int, preset: SynthPreset, velocity: Int = 102, durationMs: Int = 260) {
+        liveEvents.add(LiveEvent.NoteShort(trackId, pitch, preset, velocity, durationMs))
+    }
+
     fun noteOff(trackId: String, pitch: Int) {
         liveEvents.add(LiveEvent.NoteOff(trackId, pitch))
     }
 
-    fun triggerDrum(pad: DrumPadInfo, velocity: Float = 0.95f) {
-        liveEvents.add(LiveEvent.DrumHit(pad, velocity))
+    fun triggerDrum(trackId: String, pad: DrumPadInfo, velocity: Float = 0.95f) {
+        liveEvents.add(LiveEvent.DrumHit(trackId, pad, velocity))
     }
 
     fun registerAudioFile(path: String) {
+        if (audioCache.containsKey(path)) return
         val file = File(path)
-        if (!file.exists()) return
+        if (!file.exists() || file.length() > 24L * 1024L * 1024L) return
         WavUtils.readWavMono(file)?.let { audioCache[path] = it }
+    }
+
+    fun preloadSessionAudio(session: Session) {
+        for (t in session.tracks) {
+            if (t.type != TrackType.AUDIO) continue
+            for (c in t.clips) {
+                val p = c.audioFilePath ?: continue
+                registerAudioFile(p)
+            }
+        }
     }
 
     fun previewWavFile(file: File) {
         val decoded = audioCache[file.absolutePath] ?: WavUtils.readWavMono(file)?.also {
             audioCache[file.absolutePath] = it
         } ?: return
-        liveEvents.add(LiveEvent.PreviewAudio(decoded.monoSamples))
+        liveEvents.add(LiveEvent.PreviewAudio(decoded.monoSamples, decoded.sampleRate))
     }
 
     @SuppressLint("MissingPermission")
@@ -185,7 +219,6 @@ class AudioEngine(
         recording.set(true)
         play()
 
-        // Stream raw PCM directly to disk with constant memory footprint.
         recordThread = Thread({
             val shortBuf = ShortArray(1024)
             val byteBuf = ByteArray(shortBuf.size * 2)
@@ -211,7 +244,6 @@ class AudioEngine(
                     }
                 }
             } catch (_: Exception) {
-                // Keep whatever valid PCM was written before error
             } finally {
                 try {
                     recorder.stop()
@@ -245,13 +277,11 @@ class AudioEngine(
         if (!file.exists() || file.length() <= 44L) return null
 
         val bpm = sessionRef.get().bpm.coerceAtLeast(40f)
-        val dataBytes = (file.length() - 44L).coerceAtLeast(0L)
-        val totalFrames = dataBytes / 2L
-        val durationSec = totalFrames.toFloat() / sampleRate.toFloat()
+        val info = WavUtils.readWavInfo(file)
+        val durationSec = info?.durationSec ?: ((file.length() - 44L).coerceAtLeast(0L) / 2L).toFloat() / sampleRate.toFloat()
         val lenBeats = ((durationSec / 60f) * bpm).coerceAtLeast(1f)
         val peaks = WavUtils.computePeaksFromWavFile(file, buckets = 96)
-        // Warm cache only for compact recordings (< ~10 MB) to stay memory-safe on very long takes.
-        if (file.length() <= 10L * 1024L * 1024L) {
+        if (file.length() <= 16L * 1024L * 1024L) {
             WavUtils.readWavMono(file)?.let { audioCache[file.absolutePath] = it }
         }
         return RecordedTake(file, targetId, recordStartBeat, lenBeats, peaks)
@@ -266,7 +296,7 @@ class AudioEngine(
             put("WAVE".toByteArray())
             put("fmt ".toByteArray())
             putInt(16)
-            putShort(1) // PCM
+            putShort(1)
             putShort(channels.toShort())
             putInt(sampleRate)
             putInt(byteRate)
@@ -299,7 +329,6 @@ class AudioEngine(
                         .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                         .build()
                 )
-                // Tight buffer size for lowest practical latency without underruns
                 .setBufferSizeInBytes(minBufBytes.coerceAtLeast(blockSize * 2 * 4 * 2))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
@@ -326,15 +355,43 @@ class AudioEngine(
 
         var lastBlockEndBeat = playheadBeat
         var wasPlaying = false
+        var wasSuspended = false
         var lastMetronomeBeat = -1
         var meterTick = 0
         var previewBuf: FloatArray? = null
-        var previewPos = 0
+        var previewRate = 44100
+        var previewPos = 0.0
 
         audioTrack.play()
 
         try {
             while (running.get()) {
+                // Sleep cleanly when app is backgrounded so battery & audio focus are respected.
+                if (suspended.get()) {
+                    if (!wasSuspended) {
+                        wasSuspended = true
+                        synthPool.stopAll()
+                        drumPool.stopAll()
+                        previewBuf = null
+                        try {
+                            audioTrack.pause()
+                            audioTrack.flush()
+                        } catch (_: Exception) {
+                        }
+                    }
+                    try {
+                        Thread.sleep(40)
+                    } catch (_: InterruptedException) {
+                    }
+                    continue
+                } else if (wasSuspended) {
+                    wasSuspended = false
+                    try {
+                        audioTrack.play()
+                    } catch (_: Exception) {
+                    }
+                }
+
                 val session = sessionRef.get()
                 val isNowPlaying = playing.get()
 
@@ -345,11 +402,17 @@ class AudioEngine(
                             ev.trackId, ev.pitch, ev.preset, ev.velocity,
                             durationSamples = sampleRate * 4, infiniteHold = true
                         )
+                        is LiveEvent.NoteShort -> synthPool.triggerNote(
+                            ev.trackId, ev.pitch, ev.preset, ev.velocity,
+                            durationSamples = (sampleRate * (ev.durationMs / 1000f)).toInt(),
+                            infiniteHold = false
+                        )
                         is LiveEvent.NoteOff -> synthPool.releaseNote(ev.trackId, ev.pitch)
-                        is LiveEvent.DrumHit -> drumPool.trigger(ev.pad, ev.velocity)
+                        is LiveEvent.DrumHit -> drumPool.trigger(ev.trackId, ev.pad, ev.velocity)
                         is LiveEvent.PreviewAudio -> {
                             previewBuf = ev.samples
-                            previewPos = 0
+                            previewRate = ev.srcSampleRate.coerceAtLeast(8000)
+                            previewPos = 0.0
                         }
                     }
                 }
@@ -375,11 +438,19 @@ class AudioEngine(
                 var blockEndBeat = blockStartBeat
 
                 if (isNowPlaying) {
-                    blockEndBeat = blockStartBeat + blockSize * beatsPerSample
+                    val rawEndBeat = blockStartBeat + blockSize * beatsPerSample
+                    var triggerEnd = rawEndBeat
+                    var wrapped = false
                     if (session.loopEnabled && session.loopEndBeat > session.loopStartBeat) {
-                        if (blockStartBeat < session.loopEndBeat && blockEndBeat >= session.loopEndBeat) {
+                        if (blockStartBeat < session.loopEndBeat && rawEndBeat >= session.loopEndBeat) {
+                            triggerEnd = session.loopEndBeat.toDouble()
                             blockEndBeat = session.loopStartBeat.toDouble()
+                            wrapped = true
+                        } else {
+                            blockEndBeat = rawEndBeat
                         }
+                    } else {
+                        blockEndBeat = rawEndBeat
                     }
 
                     if (session.metronomeEnabled) {
@@ -391,20 +462,24 @@ class AudioEngine(
                         }
                     }
 
-                    val rawEndBeat = blockStartBeat + blockSize * beatsPerSample
                     triggerScheduledEvents(
                         session = session,
                         fromBeat = lastBlockEndBeat,
-                        toBeat = rawEndBeat,
+                        toBeat = triggerEnd,
                         sampleRate = sampleRate,
                         synthPool = synthPool,
                         drumPool = drumPool
                     )
+                    if (wrapped) {
+                        lastMetronomeBeat = -1
+                    }
                     lastBlockEndBeat = blockEndBeat
                 }
 
                 val hasSolo = session.tracks.any { it.solo }
                 val peaksMap = HashMap<String, Float>(session.tracks.size)
+                val activeTrackIds = session.tracks.mapTo(HashSet(session.tracks.size)) { it.id }
+                trackFx.keys.retainAll(activeTrackIds)
 
                 for (track in session.tracks) {
                     val audible = !track.muted && (!hasSolo || track.solo)
@@ -412,10 +487,10 @@ class AudioEngine(
                     trkR.fill(0f)
 
                     when (track.type) {
-                        TrackType.DRUM -> drumPool.render(trkL, trkR, blockSize)
+                        TrackType.DRUM -> drumPool.renderTrack(track.id, trkL, trkR, blockSize)
                         TrackType.INSTRUMENT -> synthPool.renderTrack(track.id, trkL, trkR, blockSize)
                         TrackType.AUDIO -> if (isNowPlaying) {
-                            renderAudioTrack(track, blockStartBeat, session.bpm, trkL, trkR, blockSize)
+                            renderAudioTrack(track, blockStartBeat, session.bpm, trkL, trkR, blockSize, allowDiskLoad = false)
                         }
                     }
 
@@ -446,6 +521,10 @@ class AudioEngine(
                     peaksMap[track.id] = peak.coerceIn(0f, 1.2f)
                 }
 
+                // Fallback live preview channel for orphan triggers (e.g. if track deleted mid-tap)
+                drumPool.renderTrack(LIVE_PREVIEW_TRACK_ID, mixL, mixR, blockSize)
+                synthPool.renderTrack(LIVE_PREVIEW_TRACK_ID, mixL, mixR, blockSize)
+
                 busReverb.process(revL, revR, blockSize, sizePct = 62f, dampingPct = 42f, mixPct = 100f)
                 for (i in 0 until blockSize) {
                     mixL[i] += revL[i] * 0.45f
@@ -454,15 +533,22 @@ class AudioEngine(
 
                 metro.render(mixL, mixR, blockSize)
 
+                // Resampled library audition preview (pitch-accurate on 44.1kHz, 48kHz, 96kHz devices)
                 previewBuf?.let { buf ->
+                    val rateStep = previewRate.toDouble() / sampleRate.toDouble()
                     for (i in 0 until blockSize) {
-                        if (previewPos >= buf.size) {
+                        val idx0 = previewPos.toInt()
+                        if (idx0 >= buf.size) {
                             previewBuf = null
                             break
                         }
-                        val s = buf[previewPos++] * 0.85f
+                        val frac = (previewPos - idx0).toFloat()
+                        val s0 = buf[idx0]
+                        val s1 = if (idx0 + 1 < buf.size) buf[idx0 + 1] else 0f
+                        val s = (s0 + (s1 - s0) * frac) * 0.85f
                         mixL[i] += s
                         mixR[i] += s
+                        previewPos += rateStep
                     }
                 }
 
@@ -513,7 +599,7 @@ class AudioEngine(
         synthPool: SynthVoicePool,
         drumPool: DrumSynthPool
     ) {
-        if (toBeat < fromBeat) return
+        if (toBeat <= fromBeat) return
         val secondsPerBeat = 60.0 / session.bpm.coerceAtLeast(40f)
 
         for (track in session.tracks) {
@@ -523,7 +609,7 @@ class AudioEngine(
                         if (clip.muted) continue
                         val clipStart = clip.startBeat.toDouble()
                         val clipEnd = clipStart + clip.lengthBeats.toDouble()
-                        if (toBeat < clipStart || fromBeat >= clipEnd) continue
+                        if (toBeat <= clipStart || fromBeat >= clipEnd) continue
                         for (note in clip.notes) {
                             val absStart = clipStart + note.startBeat.toDouble()
                             if (absStart >= fromBeat && absStart < toBeat && absStart < clipEnd) {
@@ -546,7 +632,7 @@ class AudioEngine(
                         val pattern = clip.drumPattern ?: continue
                         val clipStart = clip.startBeat.toDouble()
                         val clipEnd = clipStart + clip.lengthBeats.toDouble()
-                        if (toBeat < clipStart || fromBeat >= clipEnd) continue
+                        if (toBeat <= clipStart || fromBeat >= clipEnd) continue
 
                         val relFrom = (fromBeat - clipStart).coerceAtLeast(0.0)
                         val relTo = (toBeat - clipStart).coerceAtMost(clip.lengthBeats.toDouble())
@@ -556,10 +642,10 @@ class AudioEngine(
                         for (stepIdx in stepFrom..stepTo) {
                             val stepBeat = stepIdx / 4.0
                             if (stepBeat >= relFrom && stepBeat < relTo) {
-                                val pStep = stepIdx % 16
+                                val pStep = ((stepIdx % 16) + 16) % 16
                                 for (pad in DrumPadInfo.entries) {
                                     if (pattern.isActive(pad.index, pStep)) {
-                                        drumPool.trigger(pad, 0.92f)
+                                        drumPool.trigger(track.id, pad, 0.92f)
                                     }
                                 }
                             }
@@ -577,14 +663,17 @@ class AudioEngine(
         bpm: Float,
         outL: FloatArray,
         outR: FloatArray,
-        frames: Int
+        frames: Int,
+        allowDiskLoad: Boolean
     ) {
         val beatsPerSec = bpm / 60.0
         for (clip in track.clips) {
             if (clip.muted) continue
             val path = clip.audioFilePath ?: continue
-            val decoded = audioCache[path] ?: WavUtils.readWavMono(File(path))?.also {
-                audioCache[path] = it
+            val decoded = audioCache[path] ?: if (allowDiskLoad) {
+                WavUtils.readWavMono(File(path))?.also { audioCache[path] = it }
+            } else {
+                null
             } ?: continue
 
             val clipGain = dbToLinear(clip.gainDb)
@@ -597,9 +686,13 @@ class AudioEngine(
                 val curBeat = blockStartBeat + (i.toDouble() / sampleRate.toDouble()) * beatsPerSec
                 if (curBeat in clipStartBeat..clipEndBeat) {
                     val elapsedSec = (curBeat - clipStartBeat) / beatsPerSec
-                    val srcIdx = (elapsedSec * srcRate).toInt()
-                    if (srcIdx in samples.indices) {
-                        val s = samples[srcIdx] * clipGain
+                    val srcPos = elapsedSec * srcRate
+                    val idx0 = srcPos.toInt()
+                    if (idx0 in samples.indices) {
+                        val frac = (srcPos - idx0).toFloat()
+                        val s0 = samples[idx0]
+                        val s1 = if (idx0 + 1 < samples.size) samples[idx0 + 1] else 0f
+                        val s = (s0 + (s1 - s0) * frac) * clipGain
                         outL[i] += s
                         outR[i] += s
                     }
@@ -616,7 +709,7 @@ class AudioEngine(
         normalize: Boolean = true
     ): BounceReport {
         val durationBeats = (endBeat - startBeat).coerceAtLeast(1f)
-        val durationSeconds = (durationBeats / session.bpm.coerceAtLeast(40f)) * 60f
+        val durationSeconds = ((durationBeats / session.bpm.coerceAtLeast(40f)) * 60f).coerceAtMost(600f)
         val totalFrames = (durationSeconds * sampleRate).toInt().coerceAtLeast(blockSize)
 
         val outL = FloatArray(totalFrames)
@@ -657,9 +750,9 @@ class AudioEngine(
                 val audible = !track.muted && (!hasSolo || track.solo)
                 trkL.fill(0f); trkR.fill(0f)
                 when (track.type) {
-                    TrackType.DRUM -> drumPool.render(trkL, trkR, count)
+                    TrackType.DRUM -> drumPool.renderTrack(track.id, trkL, trkR, count)
                     TrackType.INSTRUMENT -> synthPool.renderTrack(track.id, trkL, trkR, count)
-                    TrackType.AUDIO -> renderAudioTrack(track, bStart, session.bpm, trkL, trkR, count)
+                    TrackType.AUDIO -> renderAudioTrack(track, bStart, session.bpm, trkL, trkR, count, allowDiskLoad = true)
                 }
                 if (track.inserts.isNotEmpty()) {
                     val fx = trackFx.getOrPut(track.id) { TrackFxChain(sr) }
@@ -724,5 +817,9 @@ class AudioEngine(
         if (x > 0.98f) return 0.98f + (x - 0.98f) / (1f + abs(x - 0.98f) * 8f) * 0.02f
         if (x < -0.98f) return -0.98f + (x + 0.98f) / (1f + abs(x + 0.98f) * 8f) * 0.02f
         return if (x.isFinite()) x else 0f
+    }
+
+    companion object {
+        const val LIVE_PREVIEW_TRACK_ID = "__live_preview__"
     }
 }

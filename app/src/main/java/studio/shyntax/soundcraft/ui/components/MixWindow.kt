@@ -1,8 +1,12 @@
 package studio.shyntax.soundcraft.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,28 +18,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import studio.shyntax.soundcraft.model.Session
@@ -102,7 +106,7 @@ fun MixWindow(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Track", tint = StudioColors.Teal)
+                    Icon(Icons.Default.Add, contentDescription = "Add Track", tint = StudioColors.NeonCyan)
                     Spacer(Modifier.height(4.dp))
                     Text("Track", color = StudioColors.TextSecondary, fontSize = 10.sp)
                 }
@@ -137,7 +141,7 @@ private fun ChannelStrip(
     val accent = Color(track.colorHex)
     Column(
         modifier = Modifier
-            .width(106.dp)
+            .width(110.dp)
             .fillMaxHeight()
             .clip(RoundedCornerShape(10.dp))
             .background(if (isSelected) StudioColors.BgElevated else StudioColors.BgPanel)
@@ -147,7 +151,6 @@ private fun ChannelStrip(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Color bar + Track name
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -177,29 +180,29 @@ private fun ChannelStrip(
         ) {
             Text(
                 text = "FX (${track.inserts.count { !it.bypassed }})",
-                color = if (track.inserts.isNotEmpty()) StudioColors.Teal else StudioColors.TextMuted,
+                color = if (track.inserts.isNotEmpty()) StudioColors.NeonCyan else StudioColors.TextMuted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold
             )
         }
 
-        // Reverb Send
-        Column(modifier = Modifier.fillMaxWidth()) {
+        // Reverb Send (touch-friendly custom bar, never clipped)
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("REV", color = StudioColors.TextMuted, fontSize = 8.sp)
                 Text("${(track.sendReverb * 100).toInt()}%", color = StudioColors.TextSecondary, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
             }
-            Slider(
+            CompactNeonBarSlider(
                 value = track.sendReverb,
-                onValueChange = onChangeSend,
                 valueRange = 0f..1f,
-                colors = SliderDefaults.colors(thumbColor = StudioColors.Teal, activeTrackColor = StudioColors.Teal),
-                modifier = Modifier.height(16.dp)
+                accent = StudioColors.Teal,
+                bipolar = false,
+                onValueChange = onChangeSend
             )
         }
 
-        // Pan
-        Column(modifier = Modifier.fillMaxWidth()) {
+        // Pan (touch-friendly bipolar center bar)
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val panLabel = when {
                 track.pan < -0.05f -> "L${(-track.pan * 100).toInt()}"
                 track.pan > 0.05f -> "R${(track.pan * 100).toInt()}"
@@ -209,12 +212,12 @@ private fun ChannelStrip(
                 Text("PAN", color = StudioColors.TextMuted, fontSize = 8.sp)
                 Text(panLabel, color = StudioColors.TextSecondary, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
             }
-            Slider(
+            CompactNeonBarSlider(
                 value = track.pan,
-                onValueChange = onChangePan,
                 valueRange = -1f..1f,
-                colors = SliderDefaults.colors(thumbColor = StudioColors.TextPrimary, activeTrackColor = StudioColors.BorderLight),
-                modifier = Modifier.height(16.dp)
+                accent = StudioColors.NeonCyan,
+                bipolar = true,
+                onValueChange = onChangePan
             )
         }
 
@@ -224,7 +227,7 @@ private fun ChannelStrip(
             MixerButton("S", track.solo, StudioColors.SoloAmber, Modifier.weight(1f), onToggleSolo)
         }
 
-        // Vertical Fader + LED Meter
+        // Custom Vertical Console Fader + LED Meter
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -232,16 +235,18 @@ private fun ChannelStrip(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                VerticalSlider(
-                    value = track.volumeDb,
-                    onValueChange = onChangeVolume,
-                    valueRange = -48f..6f,
-                    color = accent
-                )
-            }
+            VerticalConsoleFader(
+                value = track.volumeDb,
+                valueRange = -48f..6f,
+                accent = accent,
+                onValueChange = onChangeVolume,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(vertical = 4.dp)
+            )
             Spacer(Modifier.width(6.dp))
-            LedMeterBar(level = peak, modifier = Modifier.width(12.dp).fillMaxHeight().padding(vertical = 8.dp))
+            LedMeterBar(level = peak, modifier = Modifier.width(12.dp).fillMaxHeight().padding(vertical = 6.dp))
         }
 
         // dB readout
@@ -266,7 +271,7 @@ private fun MasterStrip(
 ) {
     Column(
         modifier = Modifier
-            .width(114.dp)
+            .width(118.dp)
             .fillMaxHeight()
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF141834))
@@ -290,15 +295,17 @@ private fun MasterStrip(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                VerticalSlider(
-                    value = volumeDb,
-                    onValueChange = onChangeVolume,
-                    valueRange = -48f..6f,
-                    color = StudioColors.NeonCyan
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxHeight().padding(vertical = 8.dp)) {
+            VerticalConsoleFader(
+                value = volumeDb,
+                valueRange = -48f..6f,
+                accent = StudioColors.NeonCyan,
+                onValueChange = onChangeVolume,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(vertical = 4.dp)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxHeight().padding(vertical = 6.dp)) {
                 LedMeterBar(level = peakL, modifier = Modifier.width(8.dp).fillMaxHeight())
                 LedMeterBar(level = peakR, modifier = Modifier.width(8.dp).fillMaxHeight())
             }
@@ -310,6 +317,151 @@ private fun MasterStrip(
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+
+@Composable
+private fun CompactNeonBarSlider(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    accent: Color,
+    bipolar: Boolean,
+    onValueChange: (Float) -> Unit
+) {
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.001f)
+    val norm = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val latestOnChange by rememberUpdatedState(onValueChange)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(18.dp)
+            .pointerInput(valueRange) {
+                detectTapGestures { pos ->
+                    if (size.width > 0) {
+                        val f = (pos.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        latestOnChange(valueRange.start + f * span)
+                    }
+                }
+            }
+            .pointerInput(valueRange) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    if (size.width > 0) {
+                        val f = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        latestOnChange(valueRange.start + f * span)
+                    }
+                }
+            }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val barH = 8.dp.toPx()
+            val top = (size.height - barH) / 2f
+            val r = CornerRadius(barH / 2f, barH / 2f)
+            drawRoundRect(Color(0xFF0A0D1E), Offset(0f, top), Size(size.width, barH), r)
+            if (bipolar) {
+                val mid = size.width / 2f
+                val x = size.width * norm
+                val startX = minOf(mid, x)
+                val fillW = kotlin.math.abs(x - mid).coerceAtLeast(2f)
+                drawRoundRect(accent, Offset(startX, top), Size(fillW, barH), r)
+            } else {
+                drawRoundRect(accent, Offset(0f, top), Size((size.width * norm).coerceAtLeast(4f), barH), r)
+            }
+            val thumbX = (size.width * norm).coerceIn(3f, size.width - 3f)
+            drawRoundRect(Color.White, Offset(thumbX - 2f, 2f), Size(4f, size.height - 4f), CornerRadius(2f, 2f))
+        }
+    }
+}
+
+@Composable
+private fun VerticalConsoleFader(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    accent: Color,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.001f)
+    val norm = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val latestOnChange by rememberUpdatedState(onValueChange)
+
+    Box(
+        modifier = modifier
+            .pointerInput(valueRange) {
+                detectTapGestures { pos ->
+                    if (size.height > 0) {
+                        val f = (1f - (pos.y / size.height.toFloat())).coerceIn(0f, 1f)
+                        latestOnChange(valueRange.start + f * span)
+                    }
+                }
+            }
+            .pointerInput(valueRange) {
+                detectVerticalDragGestures { change, _ ->
+                    change.consume()
+                    if (size.height > 0) {
+                        val f = (1f - (change.position.y / size.height.toFloat())).coerceIn(0f, 1f)
+                        latestOnChange(valueRange.start + f * span)
+                    }
+                }
+            }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val trackW = 6.dp.toPx()
+            val padY = 10.dp.toPx()
+            val usableH = (size.height - padY * 2f).coerceAtLeast(16f)
+
+            // Scale tick marks
+            for (t in 0..6) {
+                val ty = padY + usableH * (t / 6f)
+                drawLine(
+                    color = StudioColors.BorderLight.copy(alpha = 0.45f),
+                    start = Offset(cx - 14.dp.toPx(), ty),
+                    end = Offset(cx - 6.dp.toPx(), ty),
+                    strokeWidth = 1f
+                )
+                drawLine(
+                    color = StudioColors.BorderLight.copy(alpha = 0.45f),
+                    start = Offset(cx + 6.dp.toPx(), ty),
+                    end = Offset(cx + 14.dp.toPx(), ty),
+                    strokeWidth = 1f
+                )
+            }
+
+            // Recessed slot
+            drawRoundRect(
+                color = Color(0xFF080A18),
+                topLeft = Offset(cx - trackW / 2f, padY),
+                size = Size(trackW, usableH),
+                cornerRadius = CornerRadius(trackW / 2f, trackW / 2f)
+            )
+
+            // Active neon level fill
+            val thumbY = padY + usableH * (1f - norm)
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(accent, accent.copy(alpha = 0.4f))),
+                topLeft = Offset(cx - trackW / 2f, thumbY),
+                size = Size(trackW, (padY + usableH - thumbY).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius(trackW / 2f, trackW / 2f)
+            )
+
+            // Studio console fader cap
+            val capW = 28.dp.toPx()
+            val capH = 14.dp.toPx()
+            drawRoundRect(
+                color = Color(0xFF28305A),
+                topLeft = Offset(cx - capW / 2f, thumbY - capH / 2f),
+                size = Size(capW, capH),
+                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+            )
+            drawLine(
+                color = Color.White,
+                start = Offset(cx - capW * 0.36f, thumbY),
+                end = Offset(cx + capW * 0.36f, thumbY),
+                strokeWidth = 2f
+            )
+        }
     }
 }
 
@@ -361,45 +513,4 @@ fun LedMeterBar(level: Float, modifier: Modifier = Modifier) {
             )
         }
     }
-}
-
-@Composable
-private fun VerticalSlider(
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    valueRange: ClosedFloatingPointRange<Float>,
-    color: Color
-) {
-    Slider(
-        value = value,
-        onValueChange = onValueChange,
-        valueRange = valueRange,
-        colors = SliderDefaults.colors(
-            thumbColor = color,
-            activeTrackColor = color,
-            inactiveTrackColor = StudioColors.BgCanvas
-        ),
-        modifier = Modifier
-            .graphicsLayer {
-                rotationZ = 270f
-                transformOrigin = TransformOrigin(0.5f, 0.5f)
-            }
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(
-                    Constraints(
-                        minWidth = constraints.minHeight,
-                        maxWidth = constraints.maxHeight,
-                        minHeight = constraints.minWidth,
-                        maxHeight = constraints.maxHeight
-                    )
-                )
-                layout(placeable.height, placeable.width) {
-                    placeable.place(
-                        x = (placeable.height - placeable.width) / 2,
-                        y = (placeable.width - placeable.height) / 2
-                    )
-                }
-            }
-            .padding(horizontal = 4.dp)
-    )
 }

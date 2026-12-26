@@ -270,26 +270,34 @@ class PlateReverbDsp(sampleRate: Float) {
 }
 
 /**
- * Holds persistent DSP state per track so plugin inserts have smooth audio across blocks.
+ * Holds persistent DSP state per plugin insert ID so multiple inserts of the same type
+ * on a single track maintain independent filter/delay/reverb buffers without zipper noise.
  */
-class TrackFxChain(sampleRate: Float) {
-    private val eq = ThreeBandEqDsp(sampleRate)
-    private val comp = CompressorDsp(sampleRate)
+class TrackFxChain(private val sampleRate: Float) {
+    private val eqMap = HashMap<String, ThreeBandEqDsp>()
+    private val compMap = HashMap<String, CompressorDsp>()
     private val sat = SaturatorDsp()
-    private val delay = StereoDelayDsp(sampleRate)
-    private val reverb = PlateReverbDsp(sampleRate)
+    private val delayMap = HashMap<String, StereoDelayDsp>()
+    private val reverbMap = HashMap<String, PlateReverbDsp>()
 
     fun process(inserts: List<PluginInsert>, left: FloatArray, right: FloatArray, frames: Int) {
+        if (inserts.isEmpty()) return
+        val activeIds = inserts.mapTo(HashSet(inserts.size)) { it.id }
+        eqMap.keys.retainAll(activeIds)
+        compMap.keys.retainAll(activeIds)
+        delayMap.keys.retainAll(activeIds)
+        reverbMap.keys.retainAll(activeIds)
+
         for (ins in inserts) {
             if (ins.bypassed) continue
             when (ins.type) {
-                EffectType.EQ_3BAND -> eq.process(
+                EffectType.EQ_3BAND -> eqMap.getOrPut(ins.id) { ThreeBandEqDsp(sampleRate) }.process(
                     left, right, frames,
                     ins.params["low"] ?: 0f,
                     ins.params["mid"] ?: 0f,
                     ins.params["high"] ?: 0f
                 )
-                EffectType.COMPRESSOR -> comp.process(
+                EffectType.COMPRESSOR -> compMap.getOrPut(ins.id) { CompressorDsp(sampleRate) }.process(
                     left, right, frames,
                     ins.params["threshold"] ?: -14f,
                     ins.params["ratio"] ?: 4f,
@@ -300,13 +308,13 @@ class TrackFxChain(sampleRate: Float) {
                     ins.params["drive"] ?: 25f,
                     ins.params["mix"] ?: 50f
                 )
-                EffectType.DELAY -> delay.process(
+                EffectType.DELAY -> delayMap.getOrPut(ins.id) { StereoDelayDsp(sampleRate) }.process(
                     left, right, frames,
                     ins.params["time"] ?: 333f,
                     ins.params["feedback"] ?: 35f,
                     ins.params["mix"] ?: 25f
                 )
-                EffectType.REVERB -> reverb.process(
+                EffectType.REVERB -> reverbMap.getOrPut(ins.id) { PlateReverbDsp(sampleRate) }.process(
                     left, right, frames,
                     ins.params["size"] ?: 55f,
                     ins.params["damping"] ?: 40f,

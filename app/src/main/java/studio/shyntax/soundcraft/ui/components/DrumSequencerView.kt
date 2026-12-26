@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,10 +46,11 @@ fun DrumSequencerView(
     selectedTrack: Track?,
     selectedClip: Clip?,
     activeStep: Int,
+    onSelectClip: (String, String) -> Unit,
     onToggleStep: (String, String, Int, Int) -> Unit,
     onClear: (String, String) -> Unit,
     onLoadPreset: (String, String, String) -> Unit,
-    onTriggerPad: (DrumPadInfo) -> Unit
+    onTriggerPad: (String, DrumPadInfo) -> Unit
 ) {
     val drumTrack = if (selectedTrack?.type == TrackType.DRUM) {
         selectedTrack
@@ -74,6 +78,8 @@ fun DrumSequencerView(
     }
 
     val pattern = clip.drumPattern ?: DrumPattern.empty()
+    val latestTrackId by rememberUpdatedState(drumTrack.id)
+    val latestOnTrigger by rememberUpdatedState(onTriggerPad)
 
     Row(
         modifier = Modifier
@@ -93,19 +99,39 @@ fun DrumSequencerView(
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Header + Presets
+            // Header + Clip switcher + Presets
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "${drumTrack.name} · ${clip.name}",
+                    text = drumTrack.name,
                     color = StudioColors.TextPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.weight(1f))
+                drumTrack.clips.forEach { c ->
+                    val sel = c.id == clip.id
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(if (sel) StudioColors.NeonViolet.copy(alpha = 0.28f) else StudioColors.BgControl)
+                            .border(1.dp, if (sel) StudioColors.NeonCyan else StudioColors.Border, RoundedCornerShape(5.dp))
+                            .clickable { onSelectClip(drumTrack.id, c.id) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = c.name,
+                            color = if (sel) Color.White else StudioColors.TextSecondary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                Box(Modifier.width(1.dp).height(18.dp).background(StudioColors.Border))
                 listOf("Basic", "House", "Trap").forEach { p ->
                     Box(
                         modifier = Modifier
@@ -115,7 +141,7 @@ fun DrumSequencerView(
                             .clickable { onLoadPreset(drumTrack.id, clip.id, p) }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text(p, color = StudioColors.Teal, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text(p, color = StudioColors.NeonCyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Box(
@@ -145,7 +171,7 @@ fun DrumSequencerView(
                         Text(
                             text = "${s + 1}",
                             color = when {
-                                isCurrent -> StudioColors.Teal
+                                isCurrent -> StudioColors.NeonCyan
                                 s % 4 == 0 -> StudioColors.TextPrimary
                                 else -> StudioColors.TextMuted
                             },
@@ -171,7 +197,6 @@ fun DrumSequencerView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        // Row label (also triggers sound!)
                         Box(
                             modifier = Modifier
                                 .width(72.dp)
@@ -179,7 +204,7 @@ fun DrumSequencerView(
                                 .clip(RoundedCornerShape(5.dp))
                                 .background(StudioColors.BgSurface)
                                 .border(1.dp, padColor.copy(alpha = 0.5f), RoundedCornerShape(5.dp))
-                                .clickable { onTriggerPad(pad) }
+                                .clickable { onTriggerPad(drumTrack.id, pad) }
                                 .padding(horizontal = 6.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
@@ -192,7 +217,6 @@ fun DrumSequencerView(
                             )
                         }
 
-                        // 16 step buttons
                         for (s in 0..15) {
                             val active = pattern.isActive(pad.index, s)
                             val isPlayhead = s == activeStep
@@ -214,7 +238,7 @@ fun DrumSequencerView(
                                     )
                                     .clickable {
                                         onToggleStep(drumTrack.id, clip.id, pad.index, s)
-                                        if (!active) onTriggerPad(pad)
+                                        if (!active) onTriggerPad(drumTrack.id, pad)
                                     }
                             )
                         }
@@ -258,7 +282,7 @@ fun DrumSequencerView(
                                 .border(1.5.dp, c, RoundedCornerShape(10.dp))
                                 .pointerInput(pad) {
                                     detectTapGestures(onPress = {
-                                        onTriggerPad(pad)
+                                        latestOnTrigger(latestTrackId, pad)
                                         tryAwaitRelease()
                                     })
                                 },

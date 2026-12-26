@@ -63,7 +63,8 @@ data class DawUiState(
     val libraryItems: List<AudioLibraryItem> = emptyList(),
     val isBouncing: Boolean = false,
     val bounceReport: BounceReport? = null,
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val statusSeq: Long = 0L
 )
 
 class DawViewModel(application: Application) : AndroidViewModel(application) {
@@ -106,16 +107,20 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Pauses playback and finalizes any active recording cleanly when the app goes to background.
+     * Suspends audio hardware, pauses playback, and finalizes any active recording on background.
      */
     fun onAppBackground() {
         if (_uiState.value.isRecording) {
             stopRecordingAsync()
         }
-        if (_uiState.value.isPlaying) {
-            audioEngine.pause()
-            _uiState.update { it.copy(isPlaying = false) }
+        audioEngine.suspendAudio()
+        if (_uiState.value.isPlaying || _uiState.value.isRecording) {
+            _uiState.update { it.copy(isPlaying = false, isRecording = false) }
         }
+    }
+
+    fun onAppForeground() {
+        audioEngine.resumeAudio()
     }
 
     override fun onCleared() {
@@ -173,7 +178,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun showStatus(msg: String) {
-        _uiState.update { it.copy(statusMessage = msg) }
+        _uiState.update { it.copy(statusMessage = msg, statusSeq = it.statusSeq + 1L) }
     }
 
     // Navigation & Tools
@@ -410,14 +415,22 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun splitSelectedClipAtPlayhead() {
-        val s = _uiState.value.session
         val tid = _uiState.value.selectedTrackId ?: return
         val cid = _uiState.value.selectedClipId ?: return
-        val beat = audioEngine.getPlayheadBeat()
-        val track = s.tracks.firstOrNull { it.id == tid } ?: return
-        val clip = track.clips.firstOrNull { it.id == cid } ?: return
-        if (beat <= clip.startBeat + 0.5f || beat >= clip.startBeat + clip.lengthBeats - 0.5f) {
-            showStatus("Pindahkan playhead ke dalam clip untuk split")
+        splitClipAtBeat(tid, cid, audioEngine.getPlayheadBeat())
+    }
+
+    fun splitClipAtBeat(trackId: String, clipId: String, rawBeat: Float) {
+        val s = _uiState.value.session
+        val track = s.tracks.firstOrNull { it.id == trackId } ?: return
+        val clip = track.clips.firstOrNull { it.id == clipId } ?: return
+        val beat = if (_uiState.value.editMode == EditMode.GRID) {
+            kotlin.math.round(rawBeat * 2f) / 2f
+        } else {
+            rawBeat
+        }
+        if (beat <= clip.startBeat + 0.25f || beat >= clip.startBeat + clip.lengthBeats - 0.25f) {
+            showStatus("Ketuk atau pindahkan playhead ke tengah clip untuk split")
             return
         }
         val relSplit = beat - clip.startBeat
@@ -431,13 +444,35 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
             lengthBeats = clip.lengthBeats - relSplit,
             notes = rightNotes
         )
-        val updatedClips = track.clips.flatMap { if (it.id == cid) listOf(left, right) else listOf(it) }
-        updateTrack(tid, recordUndo = true) { it.copy(clips = updatedClips) }
-        _uiState.update { it.copy(selectedClipId = right.id, statusMessage = "Clip dipotong di beat %.1f".format(beat)) }
+        val updatedClips = track.clips.flatMap { if (it.id == clipId) listOf(left, right) else listOf(it) }
+        updateTrack(trackId, recordUndo = true) { it.copy(clips = updatedClips) }
+        _uiState.update {
+            it.copy(
+                selectedTrackId = trackId,
+                selectedClipId = right.id,
+                statusMessage = "Clip dipotong di beat %.1f".format(beat),
+                statusSeq = it.statusSeq + 1L
+            )
+        }
     }
 
     fun deleteClip(trackId: String, clipId: String) {
-        updateTrack(trackId, recordUndo = true) { t -> t.copy(clips = t.clips.filterNot { it.id == clipId }) }
+        val shuffle = _uiState.value.editMode == EditMode.SHUFFLE
+        updateTrack(trackId, recordUndo = true) { t ->
+            val removed = t.clips.firstOrNull { it.id == clipId }
+            val remaining = t.clips.filterNot { it.id == clipId }
+            if (shuffle && removed != null) {
+                val shift = removed.lengthBeats
+                val shifted = remaining.map { c ->
+                    if (c.startBeat >= removed.startBeat + removed.lengthBeats - 0.01f) {
+                        c.copy(startBeat = (c.startBeat - shift).coerceAtLeast(0f))
+                    } else c
+                }
+                t.copy(clips = shifted)
+            } else {
+                t.copy(clips = remaining)
+            }
+        }
         if (_uiState.value.selectedClipId == clipId) {
             _uiState.update { it.copy(selectedClipId = null) }
         }
@@ -453,6 +488,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
 
     // Piano Roll
     fun toggleMidiNote(trackId: String, clipId: String, pitch: Int, startBeat: Float, durationBeats: Float = 0.5f) {
+        var added = false
         updateTrack(trackId, recordUndo = true) { track ->
             track.copy(clips = track.clips.map { clip ->
                 if (clip.id != clipId) return@map clip
@@ -462,22 +498,26 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
                 val newNotes = if (existing != null) {
                     clip.notes.filterNot { it.id == existing.id }
                 } else {
+                    added = true
                     clip.notes + MidiNote(pitch = pitch, startBeat = startBeat, durationBeats = durationBeats, velocity = 102)
                 }
                 clip.copy(notes = newNotes)
             })
         }
+        if (added) {
+            val track = _uiState.value.session.tracks.firstOrNull { it.id == trackId }
+            if (track != null) {
+                audioEngine.noteShort(track.id, pitch, track.synthPreset, velocity = 100, durationMs = 240)
+            }
+        }
     }
 
-    fun triggerPianoPreview(pitch: Int) {
-        val track = getSelectedTrack() ?: return
-        val preset = if (track.type == TrackType.INSTRUMENT) track.synthPreset else SynthPreset.SUBTRACTIVE_LEAD
-        audioEngine.noteOn(track.id, pitch, preset, 105)
+    fun triggerPianoPreview(trackId: String, pitch: Int, preset: SynthPreset) {
+        audioEngine.noteOn(trackId, pitch, preset, 105)
     }
 
-    fun releasePianoPreview(pitch: Int) {
-        val track = getSelectedTrack() ?: return
-        audioEngine.noteOff(track.id, pitch)
+    fun releasePianoPreview(trackId: String, pitch: Int) {
+        audioEngine.noteOff(trackId, pitch)
     }
 
     // Drum Sequencer
@@ -533,8 +573,10 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun triggerDrumPad(pad: DrumPadInfo) {
-        audioEngine.triggerDrum(pad, 0.96f)
+    fun triggerDrumPad(trackId: String?, pad: DrumPadInfo) {
+        val resolvedId = trackId ?: _uiState.value.session.tracks.firstOrNull { it.type == TrackType.DRUM }?.id
+            ?: AudioEngine.LIVE_PREVIEW_TRACK_ID
+        audioEngine.triggerDrum(resolvedId, pad, 0.96f)
     }
 
     // Plugin FX
@@ -708,7 +750,8 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             val peaks = withContext(Dispatchers.IO) { WavUtils.computePeaksFromWavFile(destFile, 96) }
-            val durSec = ((destFile.length() - 44L).coerceAtLeast(0L) / 2L).toFloat() / audioEngine.sampleRate.toFloat()
+            val wavInfo = withContext(Dispatchers.IO) { WavUtils.readWavInfo(destFile) }
+            val durSec = wavInfo?.durationSec ?: (((destFile.length() - 44L).coerceAtLeast(0L) / 2L).toFloat() / 44100f)
             withContext(Dispatchers.IO) { audioEngine.registerAudioFile(destFile.absolutePath) }
             val s = _uiState.value.session
             val lenBeats = ((durSec / 60f) * s.bpm).coerceAtLeast(1f)
@@ -724,8 +767,10 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
                 waveformPeaks = peaks
             )
             if (audioTrack != null) {
-                updateTrack(audioTrack.id, recordUndo = true) { it.copy(clips = it.clips + newClip) }
-                _uiState.update { it.copy(selectedTrackId = audioTrack.id, selectedClipId = newClip.id, statusMessage = "Audio berhasil diimpor") }
+                val newLen = maxOf(s.lengthBeats, lenBeats + 4f)
+                val updated = s.tracks.map { if (it.id == audioTrack.id) it.copy(clips = it.clips + newClip) else it }
+                commitSession(s.copy(tracks = updated, lengthBeats = newLen))
+                _uiState.update { it.copy(selectedTrackId = audioTrack.id, selectedClipId = newClip.id, statusMessage = "Audio berhasil diimpor", statusSeq = it.statusSeq + 1L) }
             } else {
                 val created = Track(
                     name = "Audio ${s.tracks.size + 1}",
@@ -733,8 +778,8 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
                     colorHex = TrackPalette.colors[4],
                     clips = listOf(newClip)
                 )
-                commitSession(s.copy(tracks = s.tracks + created))
-                _uiState.update { it.copy(selectedTrackId = created.id, selectedClipId = newClip.id, statusMessage = "Audio diimpor ke track baru") }
+                commitSession(s.copy(tracks = s.tracks + created, lengthBeats = maxOf(s.lengthBeats, lenBeats + 4f)))
+                _uiState.update { it.copy(selectedTrackId = created.id, selectedClipId = newClip.id, statusMessage = "Audio diimpor ke track baru", statusSeq = it.statusSeq + 1L) }
             }
         }
     }
@@ -759,6 +804,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
     fun loadSavedSession(fileName: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val loaded = repo.loadSession(fileName) ?: return@launch
+            audioEngine.preloadSessionAudio(loaded)
             withContext(Dispatchers.Main) {
                 undoStack.clear(); redoStack.clear()
                 audioEngine.pause(); audioEngine.seekTo(0f)
@@ -769,7 +815,8 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
                         selectedTrackId = loaded.tracks.firstOrNull()?.id,
                         selectedClipId = loaded.tracks.firstOrNull()?.clips?.firstOrNull()?.id,
                         showSessionDialog = false,
-                        statusMessage = "Membuka '${loaded.name}'"
+                        statusMessage = "Membuka '${loaded.name}'",
+                        statusSeq = it.statusSeq + 1L
                     )
                 }
             }
@@ -792,25 +839,14 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
                 selectedTrackId = s.tracks.firstOrNull()?.id,
                 selectedClipId = s.tracks.firstOrNull()?.clips?.firstOrNull()?.id,
                 showSessionDialog = false,
-                statusMessage = "Session baru dibuat"
+                statusMessage = "Session baru dibuat",
+                statusSeq = it.statusSeq + 1L
             )
         }
     }
 
     fun loadDemoSession() {
-        val s = DemoSessionFactory.create()
-        undoStack.clear(); redoStack.clear()
-        audioEngine.pause(); audioEngine.seekTo(0f)
-        commitSession(s, recordUndo = false)
-        _uiState.update {
-            it.copy(
-                isPlaying = false,
-                selectedTrackId = s.tracks.firstOrNull { t -> t.type == TrackType.INSTRUMENT }?.id,
-                selectedClipId = s.tracks.firstOrNull { t -> t.type == TrackType.INSTRUMENT }?.clips?.firstOrNull()?.id,
-                showSessionDialog = false,
-                statusMessage = "Demo Nightingale dimuat"
-            )
-        }
+        loadDemoById("nightingale")
     }
 
     // Bounce WAV

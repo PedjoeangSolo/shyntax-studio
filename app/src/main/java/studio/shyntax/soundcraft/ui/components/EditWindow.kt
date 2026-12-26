@@ -39,6 +39,8 @@ import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,6 +96,7 @@ fun EditWindow(
     onAddClipAt: (String, Float) -> Unit,
     onDeleteClip: (String, String) -> Unit,
     onSplitAtPlayhead: () -> Unit,
+    onSplitClipAtBeat: (String, String, Float) -> Unit,
     onDuplicateClip: () -> Unit,
     onAddMarker: () -> Unit,
     onAddTrack: () -> Unit,
@@ -418,13 +421,10 @@ fun EditWindow(
                                         clip = clip,
                                         pixelsPerBeat = pixelsPerBeat,
                                         isSelected = isClipSel,
-                                        onClick = {
+                                        onTapAtBeat = { tapBeat ->
                                             when (editTool) {
                                                 EditTool.ERASE -> onDeleteClip(track.id, clip.id)
-                                                EditTool.SPLIT -> {
-                                                    onSelectClip(track.id, clip.id)
-                                                    onSplitAtPlayhead()
-                                                }
+                                                EditTool.SPLIT -> onSplitClipAtBeat(track.id, clip.id, tapBeat)
                                                 else -> onSelectClip(track.id, clip.id)
                                             }
                                         },
@@ -609,19 +609,24 @@ private fun NeonVolumeBar(
     modifier: Modifier = Modifier
 ) {
     val norm = ((volumeDb + 48f) / 54f).coerceIn(0f, 1f)
+    val latestOnChange by rememberUpdatedState(onChangeVolume)
     Box(
         modifier = modifier
-            .pointerInput(accent) {
+            .pointerInput(Unit) {
                 detectTapGestures { pos ->
-                    val frac = (pos.x / size.width.toFloat()).coerceIn(0f, 1f)
-                    onChangeVolume(-48f + frac * 54f)
+                    if (size.width > 0) {
+                        val frac = (pos.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        latestOnChange(-48f + frac * 54f)
+                    }
                 }
             }
-            .pointerInput(accent) {
+            .pointerInput(Unit) {
                 detectHorizontalDragGestures { change, _ ->
                     change.consume()
-                    val frac = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-                    onChangeVolume(-48f + frac * 54f)
+                    if (size.width > 0) {
+                        val frac = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        latestOnChange(-48f + frac * 54f)
+                    }
                 }
             }
     ) {
@@ -693,10 +698,14 @@ private fun TimelineClipBlock(
     clip: Clip,
     pixelsPerBeat: Float,
     isSelected: Boolean,
-    onClick: () -> Unit,
+    onTapAtBeat: (Float) -> Unit,
     onDoubleClick: () -> Unit
 ) {
     val color = Color(clip.colorHex)
+    val latestOnTap by rememberUpdatedState(onTapAtBeat)
+    val latestOnDoubleClick by rememberUpdatedState(onDoubleClick)
+    val latestClipStart by rememberUpdatedState(clip.startBeat)
+    val latestPpb by rememberUpdatedState(pixelsPerBeat)
     Box(
         modifier = Modifier
             .offset(x = (clip.startBeat * pixelsPerBeat).dp, y = 4.dp)
@@ -719,8 +728,11 @@ private fun TimelineClipBlock(
             )
             .pointerInput(clip.id) {
                 detectTapGestures(
-                    onTap = { onClick() },
-                    onDoubleTap = { onDoubleClick() }
+                    onTap = { pos ->
+                        val tapBeat = latestClipStart + (pos.x / (latestPpb * density))
+                        latestOnTap(tapBeat)
+                    },
+                    onDoubleTap = { latestOnDoubleClick() }
                 )
             }
     ) {

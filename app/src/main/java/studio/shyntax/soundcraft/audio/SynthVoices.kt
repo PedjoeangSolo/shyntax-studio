@@ -213,11 +213,13 @@ class SynthVoicePool(private val sampleRate: Float, maxVoices: Int = 24) {
 }
 
 /**
- * 8-voice synthesized drum kit (Kick, Snare, Clap, CHH, OHH, Low Tom, High Tom, Crash).
+ * 8-voice synthesized drum kit (Kick, Snare, Clap, CHH, OHH, Low Tom, High Tom, Crash),
+ * isolated per trackId so multiple drum tracks never interfere or double-advance.
  */
 class DrumSynthPool(private val sampleRate: Float) {
     private class DrumVoice {
         var active = false
+        var trackId = ""
         var pad = DrumPadInfo.KICK
         var phase = 0.0
         var t = 0f
@@ -226,11 +228,12 @@ class DrumSynthPool(private val sampleRate: Float) {
         var noiseLp = 0f
     }
 
-    private val voices = Array(16) { DrumVoice() }
+    private val voices = Array(24) { DrumVoice() }
 
-    fun trigger(pad: DrumPadInfo, velocity: Float = 1f) {
+    fun trigger(trackId: String, pad: DrumPadInfo, velocity: Float = 1f) {
         val v = voices.firstOrNull { !it.active } ?: voices.maxByOrNull { it.t } ?: voices[0]
         v.active = true
+        v.trackId = trackId
         v.pad = pad
         v.phase = 0.0
         v.t = 0f
@@ -252,10 +255,10 @@ class DrumSynthPool(private val sampleRate: Float) {
         for (v in voices) v.active = false
     }
 
-    fun render(left: FloatArray, right: FloatArray, frames: Int) {
+    fun renderTrack(trackId: String, left: FloatArray, right: FloatArray, frames: Int) {
         val dt = 1f / sampleRate
         for (v in voices) {
-            if (!v.active) continue
+            if (!v.active || v.trackId != trackId) continue
             for (i in 0 until frames) {
                 val t = v.t
                 if (t >= v.maxT) {

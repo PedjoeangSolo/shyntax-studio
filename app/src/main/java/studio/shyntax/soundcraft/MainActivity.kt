@@ -74,8 +74,10 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
 
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-                vm.onAppBackground()
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> vm.onAppBackground()
+                androidx.lifecycle.Lifecycle.Event.ON_START -> vm.onAppForeground()
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -95,9 +97,13 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
         if (uri != null) vm.importWavUri(uri)
     }
 
-    LaunchedEffect(state.statusMessage) {
+    LaunchedEffect(state.statusSeq, state.statusMessage) {
         val msg = state.statusMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(
+            message = msg,
+            duration = androidx.compose.material3.SnackbarDuration.Short
+        )
         vm.clearStatus()
     }
 
@@ -170,6 +176,7 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
                         onAddClipAt = { tid, beat -> vm.addClipAt(tid, beat) },
                         onDeleteClip = { tid, cid -> vm.deleteClip(tid, cid) },
                         onSplitAtPlayhead = { vm.splitSelectedClipAtPlayhead() },
+                        onSplitClipAtBeat = { tid, cid, beat -> vm.splitClipAtBeat(tid, cid, beat) },
                         onDuplicateClip = { vm.duplicateSelectedClip() },
                         onAddMarker = { vm.addMarkerAtPlayhead() },
                         onAddTrack = { vm.setShowNewTrackDialog(true) },
@@ -206,12 +213,13 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
                         selectedClip = selectedClip,
                         playheadBeat = meters.playheadBeat,
                         onSelectTrack = { vm.selectTrack(it) },
+                        onSelectClip = { tid, cid -> vm.selectClip(tid, cid) },
                         onChangePreset = { tid, p -> vm.updateTrack(tid) { it.copy(synthPreset = p) } },
                         onToggleNote = { tid, cid, pitch, start, dur ->
                             vm.toggleMidiNote(tid, cid, pitch, start, dur)
                         },
-                        onPreviewNoteOn = { vm.triggerPianoPreview(it) },
-                        onPreviewNoteOff = { vm.releasePianoPreview(it) }
+                        onPreviewNoteOn = { tid, pitch, preset -> vm.triggerPianoPreview(tid, pitch, preset) },
+                        onPreviewNoteOff = { tid, pitch -> vm.releasePianoPreview(tid, pitch) }
                     )
 
                     WorkspaceTab.DRUMS -> DrumSequencerView(
@@ -219,10 +227,11 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
                         selectedTrack = selectedTrack,
                         selectedClip = selectedClip,
                         activeStep = meters.activeStep,
+                        onSelectClip = { tid, cid -> vm.selectClip(tid, cid) },
                         onToggleStep = { tid, cid, row, step -> vm.toggleDrumStep(tid, cid, row, step) },
                         onClear = { tid, cid -> vm.clearDrumPattern(tid, cid) },
                         onLoadPreset = { tid, cid, name -> vm.loadDrumPreset(tid, cid, name) },
-                        onTriggerPad = { vm.triggerDrumPad(it) }
+                        onTriggerPad = { tid, pad -> vm.triggerDrumPad(tid, pad) }
                     )
 
                     WorkspaceTab.LIBRARY -> LibraryBrowserView(
@@ -280,6 +289,7 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
 
     if (state.showBounceDialog) {
         BounceDialog(
+            sampleRate = vm.audioEngine.sampleRate,
             isBouncing = state.isBouncing,
             report = state.bounceReport,
             onDismiss = { vm.setShowBounceDialog(false) },

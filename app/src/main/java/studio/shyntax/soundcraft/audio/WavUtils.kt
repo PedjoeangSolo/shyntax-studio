@@ -14,7 +14,51 @@ data class DecodedAudio(
     val monoSamples: FloatArray
 )
 
+data class WavInfo(
+    val sampleRate: Int,
+    val channels: Int,
+    val bitsPerSample: Int,
+    val durationSec: Float
+)
+
 object WavUtils {
+    /**
+     * Reads WAV header metadata only (O(1) memory) to obtain exact sampleRate and duration.
+     */
+    fun readWavInfo(file: File): WavInfo? {
+        if (!file.exists() || file.length() < 44L) return null
+        return try {
+            val head = ByteArray(minOf(4096L, file.length()).toInt())
+            FileInputStream(file).use { it.read(head) }
+            if (head.size < 44) return null
+            val bb = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN)
+            if (String(head, 0, 4) != "RIFF" || String(head, 8, 4) != "WAVE") return null
+            var pos = 12
+            var sampleRate = 44100
+            var channels = 1
+            var bits = 16
+            var dataSize = (file.length() - 44L).coerceAtLeast(0L)
+            while (pos + 8 <= head.size) {
+                val id = String(head, pos, 4)
+                val size = bb.getInt(pos + 4).toLong() and 0xFFFFFFFFL
+                val chunkData = pos + 8
+                if (id == "fmt " && chunkData + 16 <= head.size) {
+                    channels = bb.getShort(chunkData + 2).toInt().coerceAtLeast(1)
+                    sampleRate = bb.getInt(chunkData + 4).coerceAtLeast(8000)
+                    bits = bb.getShort(chunkData + 14).toInt().coerceAtLeast(8)
+                } else if (id == "data") {
+                    dataSize = size.coerceAtMost((file.length() - chunkData).coerceAtLeast(0L))
+                    break
+                }
+                pos = chunkData + size.toInt() + (size.toInt() and 1)
+            }
+            val bytesPerFrame = channels * (bits / 8).coerceAtLeast(1)
+            val frames = dataSize / bytesPerFrame
+            WavInfo(sampleRate, channels, bits, frames.toFloat() / sampleRate.toFloat())
+        } catch (_: Exception) {
+            null
+        }
+    }
     /**
      * Write interleaved 16-bit PCM WAV from stereo float arrays.
      */

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,10 +53,11 @@ fun PianoRollView(
     selectedClip: Clip?,
     playheadBeat: Float,
     onSelectTrack: (String) -> Unit,
+    onSelectClip: (String, String) -> Unit,
     onChangePreset: (String, SynthPreset) -> Unit,
     onToggleNote: (String, String, Int, Float, Float) -> Unit,
-    onPreviewNoteOn: (Int) -> Unit,
-    onPreviewNoteOff: (Int) -> Unit
+    onPreviewNoteOn: (String, Int, SynthPreset) -> Unit,
+    onPreviewNoteOff: (String, Int) -> Unit
 ) {
     val instrumentTracks = session.tracks.filter { it.type == TrackType.INSTRUMENT }
     val track = if (selectedTrack?.type == TrackType.INSTRUMENT) selectedTrack else instrumentTracks.firstOrNull()
@@ -80,7 +81,7 @@ fun PianoRollView(
         return
     }
 
-    var baseOctave by remember { mutableIntStateOf(3) } // C3..B5 (3 octaves)
+    var baseOctave by remember { mutableIntStateOf(3) }
     var noteDuration by remember { mutableFloatStateOf(0.5f) }
     val highMidi = (baseOctave + 3) * 12
     val lowMidi = (baseOctave + 1) * 12
@@ -88,13 +89,18 @@ fun PianoRollView(
 
     val rowHeight = 26.dp
     val stepWidth = 34.dp
-    val stepsCount = (clip.lengthBeats * 4f).toInt().coerceAtLeast(16) // 16th-note grid
+    val stepsCount = (clip.lengthBeats * 4f).toInt().coerceAtLeast(16)
     val vScroll = rememberScrollState()
     val hScroll = rememberScrollState()
     val accent = Color(track.colorHex)
 
+    val latestTrackId by rememberUpdatedState(track.id)
+    val latestPreset by rememberUpdatedState(track.synthPreset)
+    val latestNoteOn by rememberUpdatedState(onPreviewNoteOn)
+    val latestNoteOff by rememberUpdatedState(onPreviewNoteOff)
+
     Column(modifier = Modifier.fillMaxSize().background(StudioColors.BgCanvas)) {
-        // Top strip: Track selector, Synth Preset, Note Length, Octave
+        // Top strip: Track selector, Clip selector, Synth Preset, Note Length, Octave
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -110,10 +116,18 @@ fun PianoRollView(
                 val sel = t.id == track.id
                 ChipToggle(t.name, sel, Color(t.colorHex)) { onSelectTrack(t.id) }
             }
+            if (track.clips.size > 1) {
+                Box(Modifier.width(1.dp).height(20.dp).background(StudioColors.Border))
+                track.clips.forEach { c ->
+                    ChipToggle(c.name, c.id == clip.id, StudioColors.NeonCyan) {
+                        onSelectClip(track.id, c.id)
+                    }
+                }
+            }
             Box(Modifier.width(1.dp).height(20.dp).background(StudioColors.Border))
             Text("SYNTH:", color = StudioColors.TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             SynthPreset.entries.forEach { p ->
-                ChipToggle(p.label, track.synthPreset == p, StudioColors.Teal) { onChangePreset(track.id, p) }
+                ChipToggle(p.label, track.synthPreset == p, StudioColors.NeonCyan) { onChangePreset(track.id, p) }
             }
             Box(Modifier.width(1.dp).height(20.dp).background(StudioColors.Border))
             Text("LEN:", color = StudioColors.TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -147,9 +161,13 @@ fun PianoRollView(
                             .pointerInput(pitch) {
                                 detectTapGestures(
                                     onPress = {
-                                        onPreviewNoteOn(pitch)
-                                        tryAwaitRelease()
-                                        onPreviewNoteOff(pitch)
+                                        val tid = latestTrackId
+                                        latestNoteOn(tid, pitch, latestPreset)
+                                        try {
+                                            tryAwaitRelease()
+                                        } finally {
+                                            latestNoteOff(tid, pitch)
+                                        }
                                     }
                                 )
                             }
@@ -199,8 +217,8 @@ fun PianoRollView(
                                                 }
                                             )
                                             .clickable {
+                                                // toggleMidiNote plays a finite 240ms preview when adding a note (no stuck notes!)
                                                 onToggleNote(track.id, clip.id, pitch, beatPos, noteDuration)
-                                                onPreviewNoteOn(pitch)
                                             }
                                     )
                                 }
