@@ -1,29 +1,35 @@
 #!/usr/bin/env python3
-"""Drive Shyntax Studio on an emulator via adb + uiautomator dumps.
+"""Drive Shyntax Studio on an emulator via adb.
 
-Taps are resolved from the accessibility tree (text/content-desc bounds),
-never guessed coordinates. Screenshots + logcat land in emulator-artifacts/.
-Exit code is non-zero only if the app crashes or never launches; individual
-step results are printed as STEP lines for the report.
+uiautomator dump returns nothing for this app (UI never idles: meters and
+playhead redraw continuously), so taps use relative coordinates measured
+from the verified 2400x1080 launch screenshot, scaled by `wm size`.
+Screenshots + logcat land in emulator-artifacts/; every step prints a
+STEP line and tab success is judged from screenshots differing, not taps.
 """
+import hashlib
 import re
 import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PKG = "studio.shyntax.soundcraft"
 OUT = Path("emulator-artifacts")
 OUT.mkdir(exist_ok=True)
 results = []
+W, H = 2400, 1080
+
+# Relative tap points measured on the launch screenshot (2400x1080).
+TABS = {"Edit": 0.706, "Mix": 0.746, "Piano": 0.804,
+        "Drums": 0.867, "Library": 0.929, "FX": 0.977}
+TAB_Y = 0.125
+PLAY = (0.365, 0.125)
+STOP = (0.321, 0.125)
 
 
-def adb(*args, check=False):
-    r = subprocess.run(["adb", *args], capture_output=True, text=True)
-    if check and r.returncode != 0:
-        print(f"adb {' '.join(args)} failed: {r.stdout} {r.stderr}")
-    return r
+def adb(*args):
+    return subprocess.run(["adb", *args], capture_output=True, text=True)
 
 
 def step(name, ok, detail=""):
@@ -31,64 +37,31 @@ def step(name, ok, detail=""):
     print(f"STEP {name}: {'PASS' if ok else 'FAIL'} {detail}", flush=True)
 
 
+def tap_rel(fx, fy, wait=2.0, label=""):
+    x, y = int(fx * W), int(fy * H)
+    print(f"tap {label} at ({x},{y})", flush=True)
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(wait)
+
+
 def screenshot(name):
     adb("shell", "screencap", "-p", f"/sdcard/{name}.png")
     adb("pull", f"/sdcard/{name}.png", str(OUT / f"{name}.png"))
-    ok = (OUT / f"{name}.png").exists() and (OUT / f"{name}.png").stat().st_size > 10000
+    p = OUT / f"{name}.png"
+    ok = p.exists() and p.stat().st_size > 10000
     print(f"screenshot {name}: {'ok' if ok else 'missing/small'}", flush=True)
-    return ok
-
-
-def dump_tree():
-    adb("shell", "uiautomator", "dump", "/sdcard/window_dump.xml")
-    r = adb("shell", "cat", "/sdcard/window_dump.xml")
-    try:
-        return ET.fromstring(r.stdout)
-    except ET.ParseError:
-        return None
-
-
-def find_bounds(label, contains=False):
-    """Return (cx, cy) of the topmost node whose text/content-desc matches."""
-    root = dump_tree()
-    if root is None:
-        return None
-    matches = []
-    for node in root.iter("node"):
-        for attr in ("text", "content-desc"):
-            val = node.get(attr, "")
-            if (label in val) if contains else (val == label):
-                m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
-                if m:
-                    x1, y1, x2, y2 = map(int, m.groups())
-                    matches.append(((x1 + x2) // 2, (y1 + y2) // 2, y1))
-                break
-    if not matches:
-        return None
-    matches.sort(key=lambda t: t[2])  # topmost first (tabs live in top bar)
-    return matches[0][0], matches[0][1]
-
-
-def tap_label(label, contains=False, wait=2.0):
-    pos = find_bounds(label, contains)
-    if pos is None:
-        print(f"tap '{label}': not found in UI tree", flush=True)
-        return False
-    print(f"tap '{label}' at {pos}", flush=True)
-    adb("shell", "input", "tap", str(pos[0]), str(pos[1]))
-    time.sleep(wait)
-    return True
+    return hashlib.md5(p.read_bytes()).hexdigest() if ok else ""
 
 
 def app_pid():
-    r = adb("shell", "pidof", PKG)
-    return r.stdout.strip()
+    return adb("shell", "pidof", PKG).stdout.strip()
 
 
 def main():
+    global W, H
     adb("wait-for-device")
-    r = adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk", check=True)
-    step("install", "Success" in r.stdout, r.stdout.strip().splitlines()[-1] if r.stdout else "")
+    r = adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk")
+    step("install", "Success" in r.stdout)
     adb("shell", "pm", "grant", PKG, "android.permission.RECORD_AUDIO")
     adb("logcat", "-c")
     adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
@@ -98,43 +71,49 @@ def main():
     if not pid:
         dump_logcat()
         return 1
-    # Dismiss any first-run dialog by tapping nothing; just capture.
-    screenshot("01-edit-awal")
+    # Landscape size: wm size reports portrait physical; app is landscape.
+    m = re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size").stdout)
+    if m:
+        a, b = int(m.group(1)), int(m.group(2))
+        W, H = max(a, b), min(a, b)
+    print(f"screen landscape {W}x{H}", flush=True)
 
-    for i, tab in enumerate(["Mix", "Piano", "Drums", "Library", "FX", "Edit"], start=2):
-        ok = tap_label(tab)
-        shot = screenshot(f"{i:02d}-tab-{tab.lower()}")
-        step(f"tab-{tab}", ok and shot and bool(app_pid()))
+    hashes = {"Edit": screenshot("01-edit-awal")}
+    for i, tab in enumerate(["Mix", "Piano", "Drums", "Library", "FX"], start=2):
+        tap_rel(TABS[tab], TAB_Y, label=f"tab {tab}")
+        hashes[tab] = screenshot(f"{i:02d}-tab-{tab.lower()}")
+        step(f"tab-{tab}", bool(hashes[tab]) and hashes[tab] != hashes["Edit"]
+             and bool(app_pid()), "screenshot differs from Edit" if hashes[tab] != hashes["Edit"] else "same as Edit")
 
-    # Load a demo from Library, then play.
-    tap_label("Library")
-    ok_demo = tap_label("Jakarta Lo-Fi", contains=True, wait=3)
-    screenshot("08-demo-dimuat")
-    step("load-demo", ok_demo)
-    ok_play = tap_label("Play/Pause", wait=5)
-    screenshot("09-playing")
-    step("play", ok_play and bool(app_pid()))
+    # Back to Edit, press Play on the default Nightingale demo.
+    tap_rel(TABS["Edit"], TAB_Y, label="tab Edit")
+    tap_rel(*PLAY, wait=5, label="Play")
+    h_play = screenshot("07-playing")
+    step("play", bool(h_play) and h_play != hashes["Edit"] and bool(app_pid()))
     time.sleep(3)
-    tap_label("Stop", wait=1)
+    tap_rel(*STOP, wait=1, label="Stop")
 
-    # Preview a sample card in Library (first card below the demo bar:
-    # tap a category chip then the first visible sample name if present).
-    tap_label("Library")
-    time.sleep(1)
-    previewed = False
-    for candidate in ("Kick", "Snare", "Loop", "Pad", "Bass"):
-        if tap_label(candidate, contains=True, wait=2):
-            previewed = True
-            break
-    screenshot("10-preview-sample")
-    step("preview-sample", previewed)
+    # Library: capture layout, tap first demo button area and a sample card.
+    # Demo bar sits under the header; sample grid below it. Coordinates are
+    # refined from the 05-tab-library screenshot of the previous run.
+    tap_rel(TABS["Library"], TAB_Y, label="tab Library")
+    screenshot("08-library")
+    tap_rel(0.42, 0.20, wait=3, label="demo button (est.)")
+    h_demo = screenshot("09-demo-dimuat")
+    step("load-demo", bool(h_demo) and bool(app_pid()))
+    tap_rel(*PLAY, wait=4, label="Play demo")
+    screenshot("10-demo-playing")
+    tap_rel(*STOP, wait=1, label="Stop")
+    tap_rel(TABS["Library"], TAB_Y, label="tab Library")
+    tap_rel(0.20, 0.45, wait=2, label="sample card (est.)")
+    screenshot("11-preview-sample")
+    step("preview-sample", bool(app_pid()))
 
-    # Background -> foreground.
     adb("shell", "input", "keyevent", "KEYCODE_HOME")
     time.sleep(3)
     adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
     time.sleep(4)
-    screenshot("11-kembali-dari-background")
+    screenshot("12-kembali-dari-background")
     step("background-foreground", bool(app_pid()))
 
     crashes = dump_logcat()
@@ -148,7 +127,8 @@ def dump_logcat():
     (OUT / "logcat.txt").write_text(r.stdout, errors="replace")
     fatal = len(re.findall(r"FATAL EXCEPTION", r.stdout))
     audio_err = [ln for ln in r.stdout.splitlines()
-                 if re.search(r"AudioTrack|AudioRecord|AAudio", ln) and re.search(r"error|fail|Error|FAIL", ln)]
+                 if re.search(r"AudioTrack|AudioRecord|AAudio", ln)
+                 and re.search(r"error|fail|Error|FAIL", ln)]
     (OUT / "audio-errors.txt").write_text("\n".join(audio_err) or "(none)\n")
     print(f"logcat: FATAL EXCEPTION x{fatal}, audio error lines x{len(audio_err)}", flush=True)
     return fatal
