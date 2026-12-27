@@ -1,5 +1,5 @@
 use crate::model::Clip;
-use crate::wav::{read_wav_mono, write_mono_wav_16};
+use crate::wav::{read_wav, write_mono_wav_16, write_stereo_wav_16};
 use std::path::Path;
 
 pub fn curve(text: &str) -> Vec<(f32, f32)> {
@@ -55,11 +55,21 @@ pub fn automate(clips: &[Clip], start: f64, step: f64, left: &mut [f32], right: 
 
 // Waveform similarity overlap-add. Copy grains at native rate, aligning
 // each overlap to a nearby source waveform before crossfading.
-fn stretch(input: &[f32], rate: usize, length: usize) -> Vec<f32> {
+fn stretch(
+    input: &[f32],
+    right: Option<&[f32]>,
+    rate: usize,
+    length: usize,
+) -> (Vec<f32>, Option<Vec<f32>>) {
     let hop = (rate / 50).min(input.len() / 4).min(length / 4).max(1);
     let radius = hop / 2;
     let mut output = vec![0.0; length];
     output[..2 * hop].copy_from_slice(&input[..2 * hop]);
+    let mut stereo = right.map(|samples| {
+        let mut out = vec![0.0; length];
+        out[..2 * hop].copy_from_slice(&samples[..2 * hop]);
+        (samples, out)
+    });
     for dst in (hop..length - hop).step_by(hop) {
         let count = (length - dst).min(2 * hop);
         let target = ((dst as f64 * input.len() as f64 / length as f64).round() as usize)
@@ -74,6 +84,10 @@ fn stretch(input: &[f32], rate: usize, length: usize) -> Vec<f32> {
             for i in (0..hop).step_by(stride) {
                 let delta = input[pos + i] - output[dst + i];
                 error += delta * delta;
+                if let Some((samples, out)) = &stereo {
+                    let delta = samples[pos + i] - out[dst + i];
+                    error += delta * delta;
+                }
                 if error > cost {
                     break;
                 }
@@ -83,13 +97,20 @@ fn stretch(input: &[f32], rate: usize, length: usize) -> Vec<f32> {
                 cost = error;
             }
         }
-        for i in 0..hop {
-            let mix = i as f32 / hop as f32;
-            output[dst + i] += (input[best + i] - output[dst + i]) * mix;
+        // A single alignment for both channels preserves relative phase.
+        let blend = |src: &[f32], dst_buf: &mut [f32]| {
+            for i in 0..hop {
+                let mix = i as f32 / hop as f32;
+                dst_buf[dst + i] += (src[best + i] - dst_buf[dst + i]) * mix;
+            }
+            dst_buf[dst + hop..dst + count].copy_from_slice(&src[best + hop..best + count]);
+        };
+        blend(input, &mut output);
+        if let Some((samples, out)) = &mut stereo {
+            blend(samples, out);
         }
-        output[dst + hop..dst + count].copy_from_slice(&input[best + hop..best + count]);
     }
-    output
+    (output, stereo.map(|(_, out)| out))
 }
 
 pub fn stretch_file(source: &Path, dest: &Path, offset: f32, duration: f32, factor: f32) -> bool {
@@ -101,7 +122,7 @@ pub fn stretch_file(source: &Path, dest: &Path, offset: f32, duration: f32, fact
     {
         return false;
     }
-    let Some(audio) = read_wav_mono(source) else {
+    let Some(audio) = read_wav(source) else {
         return false;
     };
     let rate = audio.sample_rate;
@@ -110,17 +131,24 @@ pub fn stretch_file(source: &Path, dest: &Path, offset: f32, duration: f32, fact
     }
     let start = (offset * rate as f32).round() as usize;
     let frames = (duration * rate as f32).round() as usize;
-    let end = start.saturating_add(frames).min(audio.mono.len());
+    let end = start.saturating_add(frames).min(audio.left.len());
     if end.saturating_sub(start) < 16 {
         return false;
     }
-    let input = &audio.mono[start..end];
+    let input = &audio.left[start..end];
     let output_frames = (input.len() as f32 * factor).round() as usize;
-    if output_frames * 2 + 44 > crate::wav::MAX_PLAYBACK_BYTES {
+    let bytes_per_frame = if audio.right.is_some() { 4 } else { 2 };
+    if output_frames * bytes_per_frame + 44
+        > crate::wav::MAX_PLAYBACK_BYTES
+    {
         return false;
     }
-    let result = stretch(input, rate as usize, output_frames);
-    write_mono_wav_16(dest, rate, &result).is_ok()
+    let right = audio.right.as_ref().map(|data| &data[start..end]);
+    let (left, right) = stretch(input, right, rate as usize, output_frames);
+    match right {
+        Some(right) => write_stereo_wav_16(dest, rate, &left, &right).is_ok(),
+        None => write_mono_wav_16(dest, rate, &left).is_ok(),
+    }
 }
 
 #[cfg(test)]
@@ -133,7 +161,9 @@ mod tests {
             .map(|i| (std::f32::consts::TAU * 437.0 * i as f32 / rate as f32).sin())
             .collect();
         for length in [8000, 23457, 32000] {
-            let audio = stretch(&input, rate, length);
+            let inverted: Vec<_> = input.iter().map(|v| -v).collect();
+            let (audio, right) = stretch(&input, Some(&inverted), rate, length);
+            assert!(audio.iter().zip(right.unwrap()).all(|(l, r)| *l == -r));
             assert_eq!(audio.len(), length);
             let cycles = audio
                 .windows(2)

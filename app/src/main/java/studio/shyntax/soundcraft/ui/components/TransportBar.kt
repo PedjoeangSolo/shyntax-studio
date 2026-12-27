@@ -1,54 +1,28 @@
 package studio.shyntax.soundcraft.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Loop
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Piano
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Redo
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import studio.shyntax.soundcraft.R
 import studio.shyntax.soundcraft.model.Session
-import studio.shyntax.soundcraft.model.formatMinSecs
-import studio.shyntax.soundcraft.ui.theme.StudioColors
+import studio.shyntax.soundcraft.ui.theme.StudioColors as Ink
 
 @Composable
 fun TransportBar(
@@ -60,6 +34,8 @@ fun TransportBar(
     canRedo: Boolean,
     masterLevel: Float,
     isRustActive: Boolean,
+    output: String,
+    underruns: Int,
     showRackDrawer: Boolean,
     showKeysDock: Boolean,
     onPlayPause: () -> Unit,
@@ -75,387 +51,102 @@ fun TransportBar(
     onOpenBounce: () -> Unit,
     onOpenTempo: () -> Unit
 ) {
-    val safeBeat = playheadBeat.coerceAtLeast(0f)
-    val beatsPerBar = session.timeSigNumerator.coerceAtLeast(1)
-    val barNum = (safeBeat / beatsPerBar).toInt() + 1
-    val beatInBar = (safeBeat % beatsPerBar).toInt() + 1
-    val sixteenth = ((safeBeat % 1f) * 4f).toInt().coerceIn(0, 3) + 1
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(StudioColors.BgPanel)
-    ) {
-        // Transport divider
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(StudioColors.PanelTopGlow)
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp),
+    var expanded by remember { mutableStateOf(false) }
+    val beat = playheadBeat.coerceAtLeast(0f)
+    val beats = session.timeSigNumerator.coerceAtLeast(1)
+    val position = "${(beat / beats).toInt() + 1} · ${beat.toInt() % beats + 1}"
+    BoxWithConstraints(Modifier.fillMaxWidth().background(Ink.BgPanel)) {
+        val wide = maxWidth >= 810.dp
+        val regular = maxWidth >= 568.dp
+        val showLoop = maxWidth >= 470.dp
+        val showProject = maxWidth >= 380.dp
+        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            // Brand + Song Menu + Rust Native Engine Pill
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(StudioColors.BgSurface)
-                    .border(1.dp, StudioColors.Border, RoundedCornerShape(8.dp))
-                    .clickable(onClick = onOpenSessions)
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_soundcraft_mark),
-                    contentDescription = "Shyntax Studio",
-                    modifier = Modifier.size(26.dp)
-                )
-                Column(modifier = Modifier.width(104.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "SHYNTAX",
-                            color = StudioColors.Accent,
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.8.sp,
-                            maxLines = 1
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(
-                                    if (isRustActive) StudioColors.Accent.copy(alpha = 0.22f)
-                                    else StudioColors.BgControl
-                                )
-                                .border(
-                                    0.75.dp,
-                                    if (isRustActive) StudioColors.Accent else StudioColors.Border,
-                                    RoundedCornerShape(3.dp)
-                                )
-                                .padding(horizontal = 4.dp, vertical = 0.5.dp)
-                        ) {
-                            Text(
-                                text = if (isRustActive) "RUST" else "JVM",
-                                color = if (isRustActive) StudioColors.Accent else StudioColors.TextMuted,
-                                fontSize = 7.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold
-                            )
+            horizontalArrangement = Arrangement.SpaceEvenly) {
+            if (showProject) {
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onOpenSessions).padding(horizontal = 8.dp, vertical = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("SHYNTAX", color = Ink.Teal, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        if (regular) {
+                            Text(if (isRustActive) "RUST" else "JVM", Modifier.padding(start = 6.dp),
+                                color = Ink.NeonViolet, fontSize = 9.sp)
                         }
                     }
-                    Text(
-                        text = session.name,
-                        color = StudioColors.TextPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Default.FolderOpen,
-                    contentDescription = "Songs & Projects",
-                    tint = StudioColors.TextSecondary,
-                    modifier = Modifier.size(15.dp)
-                )
-            }
-
-            // Playback controls
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(StudioColors.BgCanvas)
-                    .border(1.dp, StudioColors.Border, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 4.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                TransportBtn(
-                    icon = Icons.Default.SkipPrevious,
-                    contentDescription = "Return to zero",
-                    tint = StudioColors.TextSecondary,
-                    onClick = onStop
-                )
-                TransportBtn(
-                    icon = Icons.Default.Stop,
-                    contentDescription = "Stop",
-                    tint = StudioColors.TextPrimary,
-                    onClick = onStop
-                )
-                // Play / Pause button
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (isPlaying) StudioColors.PlayGreen else StudioColors.BgControl)
-                        .border(
-                            1.dp,
-                            if (isPlaying) StudioColors.PlayGreen else StudioColors.BorderLight,
-                            RoundedCornerShape(6.dp)
-                        )
-                        .clickable(onClick = onPlayPause),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = "Play/Pause",
-                        tint = if (isPlaying) Color(0xFF0A1A12) else StudioColors.TextPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                // Record button
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(
-                            if (isRecording) StudioColors.RecordRed else StudioColors.BgControl
-                        )
-                        .border(
-                            1.dp,
-                            if (isRecording) StudioColors.RecordRed else StudioColors.BorderLight,
-                            RoundedCornerShape(6.dp)
-                        )
-                        .clickable(onClick = onRecord),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(11.dp)
-                            .clip(CircleShape)
-                            .background(if (isRecording) Color.White else StudioColors.RecordRed)
-                    )
-                }
-                TransportBtn(
-                    icon = Icons.Default.Loop,
-                    contentDescription = "Loop",
-                    tint = if (session.loopEnabled) StudioColors.Accent else StudioColors.TextMuted,
-                    bgColor = if (session.loopEnabled) StudioColors.Accent.copy(alpha = 0.16f) else Color.Transparent,
-                    onClick = onToggleLoop
-                )
-                TransportBtn(
-                    icon = Icons.Default.Timer,
-                    contentDescription = "Metronome",
-                    tint = if (session.metronomeEnabled) StudioColors.Accent else StudioColors.TextMuted,
-                    bgColor = if (session.metronomeEnabled) StudioColors.Accent.copy(alpha = 0.16f) else Color.Transparent,
-                    onClick = onToggleMetronome
-                )
-            }
-
-            // FL LCD Position + BPM Display
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF12151A))
-                    .border(1.dp, StudioColors.Border, RoundedCornerShape(8.dp))
-                    .clickable(onClick = onOpenTempo)
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Column(horizontalAlignment = Alignment.Start) {
-                    Text(
-                        text = "%03d:%02d:%02d".format(barNum, beatInBar, sixteenth),
-                        color = StudioColors.Accent,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = formatMinSecs(safeBeat, session.bpm),
-                        color = StudioColors.TextMuted,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 8.5.sp
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(24.dp)
-                        .background(StudioColors.Border)
-                )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "${session.bpm.toInt()}",
-                        color = StudioColors.TextPrimary,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "BPM ${session.timeSigNumerator}/${session.timeSigDenominator}",
-                        color = StudioColors.TextMuted,
-                        fontSize = 7.5.sp
-                    )
+                    Text(session.name, color = Ink.TextPrimary, fontSize = 13.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
                 }
             }
-
-            // Right Controls: Undo/Redo + RACK Drawer + KEYS Dock + Master VU + WAV Bounce
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TransportBtn(
-                    icon = Icons.Default.Undo,
-                    contentDescription = "Undo",
-                    tint = if (canUndo) StudioColors.TextPrimary else StudioColors.TextMuted.copy(alpha = 0.35f),
-                    onClick = { if (canUndo) onUndo() }
-                )
-                TransportBtn(
-                    icon = Icons.Default.Redo,
-                    contentDescription = "Redo",
-                    tint = if (canRedo) StudioColors.TextPrimary else StudioColors.TextMuted.copy(alpha = 0.35f),
-                    onClick = { if (canRedo) onRedo() }
-                )
-
-                // FL Channel Rack Drawer toggle
-                TogglePillButton(
-                    icon = Icons.Default.Tune,
-                    label = "RACK",
-                    active = showRackDrawer,
-                    onClick = onToggleRack
-                )
-
-                // FL Bottom Keys/Pads Performance Dock toggle
-                TogglePillButton(
-                    icon = Icons.Default.Piano,
-                    label = "KEYS",
-                    active = showKeysDock,
-                    onClick = onToggleKeys
-                )
-
-                // Mini Master VU
-                Box(
-                    modifier = Modifier
-                        .width(6.dp)
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(StudioColors.BgCanvas)
-                        .border(0.5.dp, StudioColors.Border, RoundedCornerShape(3.dp))
-                ) {
-                    val fill = masterLevel.coerceIn(0f, 1f)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height((28f * fill).dp)
-                            .align(Alignment.BottomCenter)
-                            .background(
-                                when {
-                                    fill > 0.92f -> StudioColors.MeterRed
-                                    fill > 0.72f -> StudioColors.MeterYellow
-                                    else -> StudioColors.MeterGreen
-                                }
-                            )
-                    )
-                }
-
-                Spacer(Modifier.width(1.dp))
-
-                // WAV Bounce Export
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(StudioColors.BgControl)
-                        .border(1.dp, StudioColors.Accent.copy(alpha = 0.7f), RoundedCornerShape(7.dp))
-                        .clickable(onClick = onOpenBounce)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.FileDownload,
-                        contentDescription = "Export WAV",
-                        tint = StudioColors.Accent,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Text(
-                        text = "WAV",
-                        color = StudioColors.Accent,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+            if (wide) {
+                Control(Icons.Rounded.Undo, "Undo", onUndo, enabled = canUndo)
+                Control(Icons.Rounded.Redo, "Redo", onRedo, enabled = canRedo)
+            }
+            Control(Icons.Rounded.Stop, "Stop", onStop)
+            Control(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                if (isPlaying) "Pause" else "Play", onPlayPause, highlighted = true)
+            Control(Icons.Rounded.FiberManualRecord, "Record", onRecord, isRecording, Ink.RecordRed)
+            if (showLoop) Control(Icons.Rounded.Loop, "Loop", onToggleLoop, session.loopEnabled)
+            if (wide) Control(Icons.Rounded.Timer, "Metronome", onToggleMetronome, session.metronomeEnabled)
+            Column(Modifier.width(76.dp).height(48.dp).clip(RoundedCornerShape(12.dp))
+                .background(Ink.BgCanvas).clickable(onClick = onOpenTempo),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+                Text(position, color = Ink.Teal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("${session.bpm.toInt()} BPM", color = Ink.TextSecondary, fontSize = 11.sp)
+            }
+            if (regular) {
+                Control(Icons.Rounded.Tune, "RACK", onToggleRack, showRackDrawer)
+                Control(Icons.Rounded.Piano, "KEYS", onToggleKeys, showKeysDock)
+            }
+            if (wide) Control(Icons.Rounded.FileDownload, "Export WAV", onOpenBounce)
+            Box(Modifier.padding(horizontal = 6.dp).width(5.dp).height(34.dp)
+                .clip(CircleShape).background(Ink.BgControl)) {
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .fillMaxHeight(masterLevel.coerceIn(0f, 1f))
+                    .background(if (masterLevel >= 1f) Ink.RecordRed else Ink.Teal))
+            }
+            Box {
+                Control(Icons.Rounded.MoreVert, "More", { expanded = true })
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
+                    containerColor = Ink.BgSurface) {
+                    Text("$output  •  $underruns audio gaps", Modifier.padding(16.dp),
+                        color = Ink.TextSecondary, fontSize = 12.sp)
+                    @Composable fun item(label: String, action: () -> Unit, enabled: Boolean = true) {
+                        DropdownMenuItem(text = { Text(label) }, enabled = enabled,
+                            onClick = { expanded = false; action() })
+                    }
+                    item("Projects", onOpenSessions)
+                    item("Export WAV", onOpenBounce)
+                    if (!wide) {
+                        item("Undo", onUndo, canUndo)
+                        item("Redo", onRedo, canRedo)
+                        item(if (session.metronomeEnabled) "Metronome off" else "Metronome on", onToggleMetronome)
+                    }
+                    if (!showLoop) item("Loop", onToggleLoop)
+                    if (!regular) {
+                        item("RACK", onToggleRack)
+                        item("KEYS", onToggleKeys)
+                    }
                 }
             }
         }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(StudioColors.Border)
-        )
     }
 }
 
 @Composable
-private fun TogglePillButton(
-    icon: ImageVector,
-    label: String,
-    active: Boolean,
-    onClick: () -> Unit
+private fun Control(
+    icon: ImageVector, label: String, action: () -> Unit,
+    highlighted: Boolean = false, accent: Color = Ink.Teal, enabled: Boolean = true
 ) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(7.dp))
-            .background(if (active) StudioColors.Accent.copy(alpha = 0.22f) else StudioColors.BgControl)
-            .border(
-                1.dp,
-                if (active) StudioColors.Accent else StudioColors.Border,
-                RoundedCornerShape(7.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 7.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (active) StudioColors.Accent else StudioColors.TextSecondary,
-            modifier = Modifier.size(13.dp)
-        )
-        Text(
-            text = label,
-            color = if (active) StudioColors.Accent else StudioColors.TextSecondary,
-            fontSize = 9.5.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-@Composable
-private fun TransportBtn(
-    icon: ImageVector,
-    contentDescription: String,
-    tint: Color,
-    bgColor: Color = Color.Transparent,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(bgColor)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(17.dp)
-        )
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, onClick = action)
+        .padding(3.dp).clip(CircleShape).background(if (highlighted) accent else Color.Transparent),
+        contentAlignment = Alignment.Center) {
+        val tint = when {
+            !enabled -> Ink.BorderLight
+            highlighted -> Ink.BgCanvas
+            accent == Ink.RecordRed -> accent
+            else -> Ink.TextPrimary
+        }
+        Icon(icon, label, Modifier.size(24.dp), tint)
     }
 }

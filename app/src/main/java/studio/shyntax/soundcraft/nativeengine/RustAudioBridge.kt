@@ -23,6 +23,9 @@ object RustAudioBridge {
     }
 
     external fun nativeStretch(source: String, dest: String, offset: Float, duration: Float, factor: Float): Boolean
+    external fun nativeOpenOutput(rate: Int, frames: Int): Boolean
+    external fun nativeSubmitOutput(samples: FloatArray): Int
+    external fun nativeCloseOutput()
     external fun nativeInit(sampleRate: Int)
     external fun nativeSyncProject(wire: String)
     external fun nativeSetPlaying(playing: Boolean)

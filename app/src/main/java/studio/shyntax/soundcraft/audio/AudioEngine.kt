@@ -29,6 +29,8 @@ data class MeterSnapshot(
     val masterRight: Float = 0f,
     val trackPeaks: Map<String, Float> = emptyMap(),
     val playheadBeat: Float = 0f,
+    val output: String = "Starting",
+    val underruns: Int = 0,
     val activeStep: Int = -1
 )
 
@@ -48,7 +50,7 @@ data class RecordedTake(
 )
 
 /**
- * Android Audio I/O shell (`AudioTrack` low-latency playback + disk-streamed `AudioRecord`)
+ * Android Audio I/O shell (AAudio with AudioTrack fallback + disk-streamed `AudioRecord`)
  * powered by the native compiled Rust audio/DSP engine (`libshyntax_engine.so`).
  */
 class AudioEngine(
@@ -322,100 +324,121 @@ class AudioEngine(
         }.array()
     }
 
-    private fun runAudioLoop() {
+    private fun fallbackTrack(): AudioTrack {
         val minBufBytes = AudioTrack.getMinBufferSize(
             sampleRate,
             AudioFormat.CHANNEL_OUT_STEREO,
             AudioFormat.ENCODING_PCM_FLOAT
         ).coerceAtLeast(blockSize * 2 * 4)
 
-        val audioTrack = try {
-            AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                        .setSampleRate(sampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                        .build()
-                )
-                .setBufferSizeInBytes(minBufBytes.coerceAtLeast(blockSize * 2 * 4 * 2))
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-                .build()
-        } catch (_: Exception) {
-            running.set(false)
-            return
-        }
+        return AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                    .build()
+            )
+            .setBufferSizeInBytes(minBufBytes.coerceAtLeast(blockSize * 2 * 4 * 2))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+            .build()
+    }
 
+    private fun runAudioLoop() {
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
         val interleaved = FloatArray(blockSize * 2)
         val metersBuf = FloatArray(4 + 64 * 2)
-        var wasSuspended = false
+        val meterInterval = (sampleRate / (30 * blockSize)).coerceAtLeast(1)
         var meterTick = 0
-
-        audioTrack.play()
-
+        var fallback: AudioTrack? = null
+        var native = false
+        var useFallback = !isRustActive
+        var underruns = 0
+        fun closeOutput() {
+            if (native) RustAudioBridge.nativeCloseOutput()
+            native = false
+            fallback?.release()
+            fallback = null
+        }
         try {
             while (running.get()) {
                 if (suspended.get()) {
-                    if (!wasSuspended) {
-                        wasSuspended = true
-                        try {
-                            audioTrack.pause()
-                            audioTrack.flush()
-                        } catch (_: Exception) {
-                        }
-                    }
-                    try {
-                        Thread.sleep(40)
-                    } catch (_: InterruptedException) {
-                    }
+                    closeOutput()
+                    useFallback = !isRustActive
+                    Thread.sleep(20)
                     continue
-                } else if (wasSuspended) {
-                    wasSuspended = false
-                    try {
-                        audioTrack.play()
-                    } catch (_: Exception) {
-                    }
                 }
-
-                if (isRustActive) {
-                    val count = RustAudioBridge.nativeRenderBlock(interleaved, blockSize, metersBuf)
-                    audioTrack.write(interleaved, 0, interleaved.size, AudioTrack.WRITE_BLOCKING)
-                    playheadBeat = metersBuf[0]
-
-                    meterTick++
-                    if (meterTick % 2 == 0) {
-                        val peaks = HashMap<String, Float>(count)
-                        for (i in 0 until count) {
-                            val cid = metersBuf[4 + i * 2].toInt()
-                            val pk = metersBuf[5 + i * 2]
-                            idToTrackId[cid]?.let { tid -> peaks[tid] = pk }
+                if (!native && !useFallback) {
+                    native = RustAudioBridge.nativeOpenOutput(sampleRate, blockSize)
+                    useFallback = !native
+                }
+                val count = if (isRustActive) {
+                    RustAudioBridge.nativeRenderBlock(interleaved, blockSize, metersBuf)
+                } else 0
+                if (native) {
+                    // Backpressure belongs on this producer, never in the device callback.
+                    while (running.get() && !suspended.get()) {
+                        val status = RustAudioBridge.nativeSubmitOutput(interleaved)
+                        if (status == -1) {
+                            java.util.concurrent.locks.LockSupport.parkNanos(500_000L)
+                            continue
                         }
-                        _meters.value = MeterSnapshot(
-                            masterLeft = metersBuf[1],
-                            masterRight = metersBuf[2],
-                            trackPeaks = peaks,
-                            playheadBeat = metersBuf[0],
-                            activeStep = metersBuf[3].toInt()
-                        )
+                        if (status < 0) {
+                            closeOutput()
+                            useFallback = true
+                        } else {
+                            underruns = status
+                        }
+                        break
                     }
-                } else {
-                    interleaved.fill(0f)
-                    audioTrack.write(interleaved, 0, interleaved.size, AudioTrack.WRITE_BLOCKING)
+                }
+                if (useFallback && running.get() && !suspended.get()) {
+                    val track = fallback ?: fallbackTrack().also {
+                        fallback = it
+                        it.play()
+                    }
+                    var offset = 0
+                    while (offset < interleaved.size && running.get() && !suspended.get()) {
+                        val written = track.write(interleaved, offset, interleaved.size - offset, AudioTrack.WRITE_BLOCKING)
+                        if (written <= 0) {
+                            closeOutput()
+                            useFallback = !isRustActive
+                            break
+                        }
+                        offset += written
+                    }
+                    if (fallback != null) underruns = track.underrunCount
+                }
+                playheadBeat = metersBuf[0]
+                if (++meterTick >= meterInterval) {
+                    meterTick = 0
+                    val peaks = HashMap<String, Float>(count)
+                    for (i in 0 until count) {
+                        val cid = metersBuf[4 + i * 2].toRawBits()
+                        idToTrackId[cid]?.let { peaks[it] = metersBuf[5 + i * 2] }
+                    }
+                    _meters.value = MeterSnapshot(
+                        masterLeft = metersBuf[1], masterRight = metersBuf[2],
+                        trackPeaks = peaks, playheadBeat = metersBuf[0],
+                        activeStep = metersBuf[3].toInt(),
+                        output = if (native) "AAudio" else "AudioTrack",
+                        underruns = underruns
+                    )
                 }
             }
+        } catch (e: Exception) {
+            android.util.Log.e("Shyntax", "Audio output stopped", e)
+            _meters.value = MeterSnapshot(output = "Offline")
         } finally {
-            try {
-                audioTrack.stop()
-            } catch (_: Exception) {
-            }
-            audioTrack.release()
+            closeOutput()
+            running.set(false)
         }
     }
 

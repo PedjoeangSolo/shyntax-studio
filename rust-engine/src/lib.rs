@@ -6,6 +6,8 @@ pub mod dsp;
 pub mod engine;
 pub mod jni_bridge;
 pub mod model;
+#[cfg(any(target_os = "android", test))]
+mod output;
 mod modulation;
 pub mod synth;
 pub mod wav;
@@ -17,7 +19,7 @@ mod tests {
     use super::engine::{parse_project_wire, DawEngine};
     use super::model::{EffectKind, FxModule, SynthKind, SynthParams};
     use super::synth::SynthPool;
-    use super::wav::read_wav_mono;
+    use super::wav::read_wav;
 
     #[test]
     fn supersaw_and_3xosc_render_finite_stereo_audio() {
@@ -115,7 +117,7 @@ N|67|2.0|2.0|0.9
         assert!(rep.duration_sec > 1.5);
         assert!(rep.peak_db > -3.0);
 
-        let dec = read_wav_mono(&tmp).expect("wav readable");
+        let dec = read_wav(&tmp).expect("wav readable");
         assert_eq!(dec.sample_rate, 44100);
         assert_eq!(dec.channels, 2);
         let _ = std::fs::remove_file(&tmp);

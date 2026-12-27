@@ -1,6 +1,6 @@
 //! Real-time DAW mixer, sequencer, resampler, and offline WAV bounce engine in pure Rust.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::f32::consts::FRAC_PI_4;
 use std::path::Path;
 
@@ -11,7 +11,7 @@ use crate::model::{
     ProjectState, SynthKind, SynthParams,
 };
 use crate::synth::SynthPool;
-use crate::wav::{read_wav_mono, write_stereo_wav_16, DecodedAudio};
+use crate::wav::{read_wav, write_stereo_wav_16, DecodedAudio};
 
 pub const LIVE_PREVIEW_CHANNEL: u32 = u32::MAX;
 
@@ -33,10 +33,10 @@ pub struct DawEngine {
     metro: Metronome,
     channel_fx: HashMap<u32, ChannelFxRack>,
     bus_reverb: PlateReverb,
-    audio_cache: HashMap<String, DecodedAudio>,
+    pub(crate) audio_cache: HashMap<String, DecodedAudio>,
 
     // Audition preview state
-    preview_buf: Option<Vec<f32>>,
+    preview_buf: Option<String>,
     preview_rate: u32,
     preview_pos: f64,
 
@@ -52,6 +52,14 @@ pub struct DawEngine {
     pub master_peak_l: f32,
     pub master_peak_r: f32,
     pub channel_peaks: Vec<(u32, f32)>,
+}
+
+pub(crate) fn load_sample(path: &str) -> Option<DecodedAudio> {
+    let path = Path::new(path);
+    if path.metadata().ok()?.len() > crate::wav::MAX_PLAYBACK_BYTES as u64 {
+        return None;
+    }
+    read_wav(path)
 }
 
 impl DawEngine {
@@ -87,6 +95,17 @@ impl DawEngine {
     }
 
     pub fn set_project(&mut self, project: ProjectState) {
+        self.channel_fx.retain(|id, _| project.channels.iter().any(|ch| ch.id == *id));
+        self.channel_peaks.clear();
+        self.channel_peaks.reserve(project.channels.len());
+        self.ensure_buffers(512);
+        for ch in &project.channels {
+            if !ch.fx.is_empty() {
+                let rack = self.channel_fx.entry(ch.id)
+                    .or_insert_with(|| ChannelFxRack::new(self.sample_rate as f32));
+                rack.process(&ch.fx, &mut [], &mut []);
+            }
+        }
         self.project = project;
     }
 
@@ -133,13 +152,7 @@ impl DawEngine {
         if self.audio_cache.contains_key(path) {
             return true;
         }
-        let p = Path::new(path);
-        if let Ok(meta) = std::fs::metadata(p) {
-            if meta.len() > crate::wav::MAX_PLAYBACK_BYTES as u64 {
-                return false;
-            }
-        }
-        if let Some(dec) = read_wav_mono(p) {
+        if let Some(dec) = load_sample(path) {
             self.audio_cache.insert(path.to_string(), dec);
             true
         } else {
@@ -152,7 +165,7 @@ impl DawEngine {
             return false;
         }
         if let Some(dec) = self.audio_cache.get(path) {
-            self.preview_buf = Some(dec.mono.clone());
+            self.preview_buf = Some(path.to_owned());
             self.preview_rate = dec.sample_rate.max(8000);
             self.preview_pos = 0.0;
             true
@@ -243,8 +256,6 @@ impl DawEngine {
         }
 
         let has_solo = self.project.channels.iter().any(|c| c.solo);
-        let active_ids: HashSet<u32> = self.project.channels.iter().map(|c| c.id).collect();
-        self.channel_fx.retain(|k, _| active_ids.contains(k));
         self.channel_peaks.clear();
 
         let sr_f = self.sample_rate as f32;
@@ -353,21 +364,18 @@ impl DawEngine {
             .render(&mut self.mix_l[..frames], &mut self.mix_r[..frames]);
 
         // Resampled library audition preview
-        if let Some(ref buf) = self.preview_buf {
+        if let Some(buf) = self.preview_buf.as_ref().and_then(|key| self.audio_cache.get(key)) {
             let step = (self.preview_rate as f64) / sr;
             let mut finished = false;
             for i in 0..frames {
                 let idx0 = self.preview_pos as usize;
-                if idx0 >= buf.len() {
+                if idx0 >= buf.left.len() {
                     finished = true;
                     break;
                 }
-                let frac = (self.preview_pos - idx0 as f64) as f32;
-                let s0 = buf[idx0];
-                let s1 = if idx0 + 1 < buf.len() { buf[idx0 + 1] } else { 0.0 };
-                let s = (s0 + (s1 - s0) * frac) * 0.85;
-                self.mix_l[i] += s;
-                self.mix_r[i] += s;
+                let (l, r) = buf.sample(self.preview_pos);
+                self.mix_l[i] += l * 0.85;
+                self.mix_r[i] += r * 0.85;
                 self.preview_pos += step;
             }
             if finished {
@@ -657,7 +665,6 @@ fn render_audio_clips(
         };
         let c_start = clip.start_beat as f64;
         let c_end = c_start + clip.length_beats as f64;
-        let samples = &dec.mono;
         let src_rate = dec.sample_rate as f64;
         let gain = clip.gain_linear;
 
@@ -666,18 +673,10 @@ fn render_audio_clips(
             if cur_beat >= c_start && cur_beat < c_end {
                 let elapsed_sec = (cur_beat - c_start) / beats_per_sec;
                 let src_pos = (clip.offset_sec as f64 + elapsed_sec) * src_rate;
-                let idx0 = src_pos as usize;
-                if idx0 < samples.len() {
-                    let frac = (src_pos - idx0 as f64) as f32;
-                    let s0 = samples[idx0];
-                    let s1 = if idx0 + 1 < samples.len() {
-                        samples[idx0 + 1]
-                    } else {
-                        0.0
-                    };
-                    let s = (s0 + (s1 - s0) * frac) * gain;
-                    out_l[i] += s;
-                    out_r[i] += s;
+                if src_pos < dec.left.len() as f64 {
+                    let (l, r) = dec.sample(src_pos);
+                    out_l[i] += l * gain;
+                    out_r[i] += r * gain;
                 }
             }
         }
@@ -809,11 +808,37 @@ mod clip_tests {
     use super::*;
 
     #[test]
+    fn stereo_wav_survives_preview_playback_and_bounce() {
+        let source = std::env::temp_dir().join("shyntax_stereo_test.wav");
+        let dest = source.with_extension("render.wav");
+        write_stereo_wav_16(&source, 24000, &[0.5; 512], &[-0.25; 512]).unwrap();
+        let path = source.to_str().unwrap();
+        let mut engine = DawEngine::new(48000);
+        let mut pcm = [0.0; 128];
+        assert!(engine.preview_audio_file(path));
+        engine.render_block(&mut pcm, 64);
+        assert!(pcm[0] > 0.1 && pcm[1] < -0.1);
+        engine.stop_all_voices();
+        engine.set_project(parse_project_wire(&format!(
+            "P|120|4|0|0|8|0|0|0|0\nC|1|2|0|0|0|0|0|0|1|0|0|0|0\nL|0|1|0|1|0||{path}"
+        )));
+        engine.set_playing(true);
+        engine.render_block(&mut pcm, 64);
+        assert!(pcm[2] > 0.1 && pcm[3] < -0.1);
+        engine.bounce_to_wav(&dest, 0.0, 1.0, false).unwrap();
+        let wav = read_wav(&dest).unwrap();
+        assert!((wav.left[1] - pcm[2]).abs() < 0.001);
+        assert!((wav.right.unwrap()[1] - pcm[3]).abs() < 0.001);
+        std::fs::remove_file(source).unwrap();
+        std::fs::remove_file(dest).unwrap();
+    }
+
+    #[test]
     fn slices_use_source_offset_and_apply_both_curves() {
         let project = parse_project_wire("P|60|4|0|0|8|0|0|0|0\nC|1|2|0|0|0|0|0|0|1|0|0|0|0\nL|0|1|0|1|0||test.wav|1|0:0,1:1|0:0,1:1");
         let clips = &project.channels[0].clips;
         let cache = HashMap::from([("test.wav".to_string(), DecodedAudio {
-            sample_rate: 4, channels: 1, mono: vec![0.,0.,0.,0.,1.,1.,1.,1.,1.]
+            sample_rate: 4, channels: 1, right: None, left: vec![0.,0.,0.,0.,1.,1.,1.,1.,1.]
         })]);
         let mut left = [0.0; 5];
         let mut right = left;

@@ -2,13 +2,20 @@
 
 Aplikasi Digital Audio Workstation (DAW) Android yang dibangun dengan arsitektur hybrid **Kotlin (Jetpack Compose UI & Android I/O)** + **Rust (`libshyntax_engine.so` Native Real-Time DSP/Synth Engine via JNI)**.
 
+## Pemutaran dan navigasi
+
+- Cubit dua jari di timeline Arrange untuk mengubah skala horizontal. Tombol zoom tetap tersedia di toolbar.
+- Transport bawah menyesuaikan lebar layar. Buka menu tiga titik untuk proyek, ekspor, kontrol tambahan dan statistik output. Indikator audio gaps menghitung kekurangan data antrean dan xrun perangkat sejak stream dibuka. Nilai ini bukan pengukuran latensi.
+- AAudio meminta mode low latency dengan dua blok antrean. Callback Rust hanya membaca antrean atomik dan mengisi bagian kosong dengan nol. Worker render terpisah masih menggunakan mutex untuk sinkronisasi data proyek. AudioTrack menangani perangkat yang gagal membuka AAudio atau kehilangan stream.
+- Impor mempertahankan kanal kiri dan kanan untuk preview, timeline, stretch, serta ekspor WAV. Rekaman mikrofon tetap mono. Audio multikanal menggunakan dua kanal pertama. Batas pemutaran 24 MiB dihitung dari WAV hasil decode.
+
 ## Shape
 
 Pilih klip di Arrange dan buka Shape. Ketuk dua kali klip audio untuk langsung membuka editor.
 
 - **Volume dan Pan**. Ketuk grafik untuk menambah atau mengganti titik pada grid 1/32 panjang klip. Tekan lama untuk menghapus titik interior. Apply curves menyimpan kedua kurva. Perubahan mengikuti panjang klip dan mengatur hasil track sesudah efek, termasuk semua suara yang tumpang tindih pada track itu. Dua kurva aktif pada posisi yang sama dikalikan.
 - **Slice**. Pilih 2, 4, 8, atau 16 bagian. Ketuk segmen untuk menentukan urutan, termasuk pengulangan. Posisi yang belum diisi mengikuti urutan asal. Tombol Slice menampilkan urutan hasil dan membagi klip secara nondestruktif.
-- **Stretch**. Pilih durasi 50–200% dan tekan Stretch. Rust memproses audio mono dengan WSOLA di luar thread playback dan menulis WAV baru. Batas durasi sumber 120 detik dengan ukuran sumber maksimum 64 MiB dan hasil maksimum 24 MiB sesuai batas playback. Transien atau materi kompleks bisa mengalami artefak. Klip lain tetap pada posisinya.
+- **Stretch**. Pilih durasi 50–200% dan tekan Stretch. Rust memproses audio mono atau stereo dengan WSOLA yang memakai posisi potong sama untuk kedua kanal di luar thread playback dan menulis WAV baru. Batas durasi sumber 120 detik dengan ukuran sumber maksimum 64 MiB dan hasil maksimum 24 MiB sesuai batas playback. Transien atau materi kompleks bisa mengalami artefak. Klip lain tetap pada posisinya.
 - Terapkan satu operasi sebelum beralih atau meninggalkan editor. Undo dan Redo tersedia pada transport. Simpan sesi untuk membuka ulang kurva dan posisi sampel. Pertahankan berkas WAV sumber dan hasil stretch.
 
 ## Modulasi stereo
@@ -35,7 +42,7 @@ Menangani seluruh pemrosesan audio real-time dan offline tanpa garbage-collectio
 
 ### 2. Kotlin + Jetpack Compose (`app/`)
 Navigasi Shyntax di kiri, kontrol transport di bawah, dengan latar nila serta aksen mint dan lavender.
-- **Bottom Transport Bar:** Badge status engine `RUST`, Play/Stop/Record/Loop/Metronome, LCD `001:01:01` + BPM, tab **Arrange / Shape / Step Seq / Piano Roll / Mixer / Samples**, Undo/Redo, tombol toggle **RACK** & **KEYS**, VU meter, dan export **WAV**.
+- **Bottom Transport Bar:** Badge status engine `RUST`, Play/Stop/Record/Loop/Metronome, posisi bar dan beat + BPM, tab **Arrange / Shape / Step Seq / Piano Roll / Mixer / Samples**, Undo/Redo, tombol toggle **RACK** & **KEYS**, VU meter, dan export **WAV**.
 - **Right-Side Channel Rack Drawer (`RACK`):** Panel untuk memilih preset synth, mengatur knob `Cutoff / Resonance / Detune / Attack / Release` secara live, serta mengelola stack FX (tambah, bypass, preset 1-tap, parameter).
 - **Bottom Performance Dock (`KEYS`):** Dock bawah yang bisa dibuka/tutup — otomatis menampilkan **keyboard piano 2 oktaf** (`Oct -` / `Oct +`) untuk track Instrument atau **8 MPC Live Drum Pads** untuk track Drum.
 - **Step Sequencer:** 16 langkah dengan warna per instrumen, slider **Swing** real-time, 5 preset groove (`Basic`, `House`, `Trap`, `EDM`, `Boom-Bap`), dan 2×4 Live Pads.
@@ -80,7 +87,7 @@ Hasil APK (termasuk `libshyntax_engine.so` untuk `arm64-v8a`, `armeabi-v7a`, dan
         ├── MainActivity.kt              # Layout Shyntax (Transport + Workspace + Rack + Keys)
         ├── nativeengine/RustAudioBridge.kt
         ├── model/                       # SessionModels, PresetLibrary
-        ├── audio/                       # AudioEngine (AudioTrack + AudioRecord + Rust JNI), MediaAudioDecoder
+        ├── audio/                       # AudioEngine (AAudio + AudioTrack + AudioRecord + Rust JNI), MediaAudioDecoder
         ├── data/                        # SessionRepository, AudioLibraryRepository
         └── ui/                          # DawViewModel, Theme, Edit/Mix/Piano/Drums/Library/FlRackDrawer/FlPerformanceDock
 ```

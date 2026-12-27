@@ -10,10 +10,25 @@ pub const MAX_PLAYBACK_BYTES: usize = 24 * 1024 * 1024;
 pub struct DecodedAudio {
     pub sample_rate: u32,
     pub channels: u16,
-    pub mono: Vec<f32>,
+    pub left: Vec<f32>,
+    pub right: Option<Vec<f32>>,
 }
 
-pub fn read_wav_mono(path: &Path) -> Option<DecodedAudio> {
+impl DecodedAudio {
+    pub fn sample(&self, pos: f64) -> (f32, f32) {
+        let i = pos as usize;
+        let frac = pos.fract() as f32;
+        let interpolate = |samples: &[f32]| {
+            let a = samples[i];
+            let b = samples.get(i + 1).copied().unwrap_or_default();
+            a + (b - a) * frac
+        };
+        let left = interpolate(&self.left);
+        (left, self.right.as_deref().map_or(left, interpolate))
+    }
+}
+
+pub fn read_wav(path: &Path) -> Option<DecodedAudio> {
     let mut f = File::open(path).ok()?;
     let mut bytes = Vec::new();
     f.read_to_end(&mut bytes).ok()?;
@@ -46,7 +61,8 @@ pub fn read_wav_mono(path: &Path) -> Option<DecodedAudio> {
                 bytes[chunk_start + 7],
             ])
             .max(8000);
-            bits_per_sample = u16::from_le_bytes([bytes[chunk_start + 14], bytes[chunk_start + 15]]);
+            bits_per_sample =
+                u16::from_le_bytes([bytes[chunk_start + 14], bytes[chunk_start + 15]]);
         } else if id == b"data" {
             data_offset = Some(chunk_start);
             data_size = size.min(bytes.len().saturating_sub(chunk_start));
@@ -62,28 +78,29 @@ pub fn read_wav_mono(path: &Path) -> Option<DecodedAudio> {
     let ch = channels as usize;
     let frame_bytes = ch * 2;
     let frames = data_size / frame_bytes;
-    let mut mono = Vec::with_capacity(frames);
-    let inv = 1.0 / (32768.0 * ch as f32);
-
-    for f_idx in 0..frames {
-        let base = offset + f_idx * frame_bytes;
-        let mut sum = 0.0f32;
-        for c in 0..ch {
-            let p = base + c * 2;
-            let sample = i16::from_le_bytes([bytes[p], bytes[p + 1]]);
-            sum += sample as f32;
+    let mut left = Vec::with_capacity(frames);
+    let mut right = (channels > 1).then(|| Vec::with_capacity(frames));
+    for frame in bytes[offset..offset + data_size].chunks_exact(frame_bytes) {
+        left.push(i16::from_le_bytes([frame[0], frame[1]]) as f32 / 32768.0);
+        if let Some(samples) = &mut right {
+            samples.push(i16::from_le_bytes([frame[2], frame[3]]) as f32 / 32768.0);
         }
-        mono.push((sum * inv).clamp(-1.0, 1.0));
     }
 
     Some(DecodedAudio {
         sample_rate,
         channels,
-        mono,
+        left,
+        right,
     })
 }
 
-pub fn write_stereo_wav_16(path: &Path, sample_rate: u32, left: &[f32], right: &[f32]) -> std::io::Result<()> {
+pub fn write_stereo_wav_16(
+    path: &Path,
+    sample_rate: u32,
+    left: &[f32],
+    right: &[f32],
+) -> std::io::Result<()> {
     write_pcm_16(path, sample_rate, left, Some(right))
 }
 
@@ -91,7 +108,12 @@ pub fn write_mono_wav_16(path: &Path, sample_rate: u32, samples: &[f32]) -> std:
     write_pcm_16(path, sample_rate, samples, None)
 }
 
-fn write_pcm_16(path: &Path, sample_rate: u32, left: &[f32], right: Option<&[f32]>) -> std::io::Result<()> {
+fn write_pcm_16(
+    path: &Path,
+    sample_rate: u32,
+    left: &[f32],
+    right: Option<&[f32]>,
+) -> std::io::Result<()> {
     let frames = right.map_or(left.len(), |r| left.len().min(r.len()));
     let channels: u16 = if right.is_some() { 2 } else { 1 };
     let byte_rate = sample_rate * (channels as u32) * 2;

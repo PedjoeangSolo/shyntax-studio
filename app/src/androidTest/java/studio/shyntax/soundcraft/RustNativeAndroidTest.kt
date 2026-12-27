@@ -65,7 +65,7 @@ class RustNativeAndroidTest {
         assertTrue("Bounce duration must be positive", report[0] > 0.5f)
         val stretched = File(cacheDir, "ci_stretch.wav")
         assertTrue(RustAudioBridge.nativeStretch(outWav.absolutePath, stretched.absolutePath, 0.1f, 0.25f, 2f))
-        assertTrue(stretched.length() == 44L + 22050L * 2)
+        assertTrue(stretched.length() == 44L + 22050L * 4)
         stretched.delete()
         outWav.delete()
     }

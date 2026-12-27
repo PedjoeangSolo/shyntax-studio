@@ -12,10 +12,10 @@ import java.nio.ByteOrder
 
 /**
  * Decodes common Android audio formats (MP3, M4A/AAC, OGG, FLAC, WAV) into a
- * mono 16-bit PCM WAV file streamed directly to disk using MediaExtractor + MediaCodec.
+ * mono or stereo 16-bit PCM WAV file streamed directly to disk using MediaExtractor + MediaCodec.
  */
 object MediaAudioDecoder {
-    fun decodeUriToMonoWav(context: Context, uri: Uri, outputFile: File): Boolean {
+    fun decodeUriToWav(context: Context, uri: Uri, outputFile: File): Boolean {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         var raf: RandomAccessFile? = null
@@ -41,13 +41,14 @@ object MediaAudioDecoder {
 
             extractor.selectTrack(audioTrackIndex)
             codec = MediaCodec.createDecoderByType(mime)
+            inputFormat.setInteger(MediaFormat.KEY_PCM_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
             codec.configure(inputFormat, null, null, 0)
             codec.start()
 
             outputFile.parentFile?.mkdirs()
             raf = RandomAccessFile(outputFile, "rw").apply {
                 setLength(0L)
-                write(wavHeader(sampleRate, 0L))
+                write(wavHeader(sampleRate, channelCount.coerceAtMost(2), 0L))
             }
 
             val info = MediaCodec.BufferInfo()
@@ -84,18 +85,18 @@ object MediaAudioDecoder {
                             val frames = shortCount / channelCount
                             var bi = 0
                             for (f in 0 until frames) {
-                                var sum = 0
+                                // Preserve the front L/R pair. Mono stays mono.
                                 for (c in 0 until channelCount) {
-                                    sum += outBuf.short.toInt()
+                                    val sample = outBuf.short.toInt()
+                                    if (c >= 2) continue
+                                    if (bi == outChunk.size) {
+                                        raf.write(outChunk, 0, bi)
+                                        dataBytes += bi
+                                        bi = 0
+                                    }
+                                    outChunk[bi++] = sample.toByte()
+                                    outChunk[bi++] = (sample shr 8).toByte()
                                 }
-                                val mono = (sum / channelCount).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-                                if (bi + 2 > outChunk.size) {
-                                    raf.write(outChunk, 0, bi)
-                                    dataBytes += bi
-                                    bi = 0
-                                }
-                                outChunk[bi++] = (mono and 0xFF).toByte()
-                                outChunk[bi++] = ((mono shr 8) and 0xFF).toByte()
                             }
                             if (bi > 0) {
                                 raf.write(outChunk, 0, bi)
@@ -109,6 +110,8 @@ object MediaAudioDecoder {
                     }
                     outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         val fmt = codec.outputFormat
+                        if (fmt.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
+                            fmt.getInteger(MediaFormat.KEY_PCM_ENCODING) != android.media.AudioFormat.ENCODING_PCM_16BIT) return false
                         if (fmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
                             sampleRate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                         }
@@ -120,7 +123,7 @@ object MediaAudioDecoder {
             }
 
             raf.seek(0L)
-            raf.write(wavHeader(sampleRate, dataBytes))
+            raf.write(wavHeader(sampleRate, channelCount.coerceAtMost(2), dataBytes))
             dataBytes > 0L
         } catch (_: Exception) {
             false
@@ -144,8 +147,8 @@ object MediaAudioDecoder {
         }
     }
 
-    private fun wavHeader(sampleRate: Int, dataSize: Long): ByteArray {
-        val byteRate = sampleRate * 2
+    private fun wavHeader(sampleRate: Int, channels: Int, dataSize: Long): ByteArray {
+        val byteRate = sampleRate * 2 * channels
         return ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray())
             putInt((36L + dataSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
@@ -153,10 +156,10 @@ object MediaAudioDecoder {
             put("fmt ".toByteArray())
             putInt(16)
             putShort(1)
-            putShort(1)
+            putShort(channels.toShort())
             putInt(sampleRate)
             putInt(byteRate)
-            putShort(2)
+            putShort((2 * channels).toShort())
             putShort(16)
             put("data".toByteArray())
             putInt(dataSize.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())

@@ -1,6 +1,6 @@
 //! Native Rust stereo DSP effects rack for FL Studio Mobile-style channel FX slots.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::f32::consts::PI;
 
 use crate::model::{EffectKind, FxModule};
@@ -470,13 +470,13 @@ impl ChannelFxRack {
         if modules.is_empty() {
             return;
         }
-        let active: HashSet<u32> = modules.iter().map(|m| m.id).collect();
-        self.eqs.retain(|k, _| active.contains(k));
-        self.filters.retain(|k, _| active.contains(k));
-        self.choruses.retain(|k, _| active.contains(k));
-        self.comps.retain(|k, _| active.contains(k));
-        self.delays.retain(|k, _| active.contains(k));
-        self.reverbs.retain(|k, _| active.contains(k));
+        let active = |id: &u32| modules.iter().any(|m| m.id == *id);
+        self.eqs.retain(|k, _| active(k));
+        self.filters.retain(|k, _| active(k));
+        self.choruses.retain(|k, _| active(k));
+        self.comps.retain(|k, _| active(k));
+        self.delays.retain(|k, _| active(k));
+        self.reverbs.retain(|k, _| active(k));
 
         for m in modules {
             if m.bypassed {

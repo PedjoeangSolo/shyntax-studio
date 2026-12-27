@@ -824,7 +824,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
             showStatus("Mengimpor audio…")
             val destFile = repo.newRecordingFile("import")
             val decodedOk = withContext(Dispatchers.IO) {
-                val ok = MediaAudioDecoder.decodeUriToMonoWav(getApplication(), uri, destFile)
+                val ok = MediaAudioDecoder.decodeUriToWav(getApplication(), uri, destFile)
                 if (ok) {
                     true
                 } else {
@@ -833,6 +833,11 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
                     raw.copyTo(destFile, overwrite = true)
                     wav.monoSamples.isNotEmpty()
                 }
+            }
+            if (destFile.length() > 24L * 1024 * 1024) {
+                destFile.delete()
+                showStatus("Hasil decode melebihi batas playback 24 MiB")
+                return@launch
             }
             if (!decodedOk || !destFile.exists()) {
                 showStatus("Gagal mengimpor audio. Pastikan file valid (MP3/M4A/AAC/OGG/FLAC/WAV).")

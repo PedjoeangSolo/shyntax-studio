@@ -6,6 +6,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,7 +76,7 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sin
 
-private val TRACK_HEADER_WIDTH = 208.dp
+private val TRACK_HEADER_WIDTH = 162.dp
 private val TRACK_ROW_HEIGHT = 86.dp
 private val RULER_HEIGHT = 34.dp
 
@@ -105,6 +111,8 @@ fun EditWindow(
     onSelectTool: (EditTool) -> Unit,
     onZoom: (Float) -> Unit
 ) {
+    val zoom by rememberUpdatedState(onZoom)
+    val currentScale by rememberUpdatedState(pixelsPerBeat)
     val hScroll = rememberScrollState()
     val vScroll = rememberScrollState()
     val totalBeats = maxOf(session.lengthBeats, 24f)
@@ -344,6 +352,29 @@ fun EditWindow(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .testTag("timeline")
+                    .pointerInput(hScroll) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            var pinching = false
+                            var scale = currentScale
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.count { it.pressed } >= 2) {
+                                    pinching = true
+                                    val factor = event.calculateZoom()
+                                    val next = (scale * factor).coerceIn(28f, 128f)
+                                    val center = event.calculateCentroid(useCurrent = false)
+                                    if (center != Offset.Unspecified && next != scale) {
+                                        zoom(next / scale)
+                                        hScroll.dispatchRawDelta((hScroll.value + center.x) * (next / scale - 1f))
+                                        scale = next
+                                    }
+                                }
+                                if (pinching) event.changes.forEach { it.consume() }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }
                     .horizontalScroll(hScroll)
             ) {
                 Box(modifier = Modifier.width(timelineWidthDp)) {

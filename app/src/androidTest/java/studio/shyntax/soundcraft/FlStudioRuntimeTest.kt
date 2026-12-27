@@ -2,6 +2,10 @@ package studio.shyntax.soundcraft
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import android.os.ParcelFileDescriptor
@@ -48,6 +52,28 @@ class FlStudioRuntimeTest {
         composeRule.waitUntil(15000) { audio().clips.isNotEmpty() }
         val original = audio().clips.first()
         captureScreen("shyntax-arrange")
+        val scale = vm.uiState.value.pixelsPerBeat
+        composeRule.onNodeWithTag("timeline").performTouchInput {
+            down(0, center - Offset(40f, 0f))
+            down(1, center + Offset(40f, 0f))
+            updatePointerTo(0, center - Offset(80f, 0f))
+            updatePointerTo(1, center + Offset(80f, 0f))
+            move()
+            up(0)
+            up(1)
+        }
+        composeRule.waitForIdle()
+        assertTrue(vm.uiState.value.pixelsPerBeat > scale)
+        composeRule.waitUntil(10000) { vm.meters.value.output in listOf("AAudio", "AudioTrack") }
+        composeRule.onNodeWithContentDescription("Play").performClick()
+        composeRule.waitUntil(10000) { vm.meters.value.playheadBeat > 0.1f }
+        composeRule.onNodeWithContentDescription("Stop").performClick()
+        composeRule.onNodeWithContentDescription("More").performClick()
+        captureScreen("shyntax-output")
+        composeRule.onNodeWithText("Projects").assertExists()
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        composeRule.waitForIdle()
         composeRule.runOnIdle { vm.selectClip(audio().id, original.id) }
         fun press(text: String) {
             composeRule.onNodeWithText(text).performScrollTo().performClick()
@@ -118,11 +144,11 @@ class FlStudioRuntimeTest {
         composeRule.onNodeWithText("Arrange").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("RACK").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("RACK").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("CHANNEL RACK").assertExists()
 
-        composeRule.onNodeWithText("KEYS").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("KEYS").performClick()
         composeRule.waitForIdle()
     }
 }

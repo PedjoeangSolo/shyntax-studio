@@ -198,11 +198,18 @@ pub unsafe extern "C" fn Java_studio_shyntax_soundcraft_nativeengine_RustAudioBr
     let Some(p) = jstring_to_rust(env, path) else {
         return 0;
     };
-    if let Ok(mut eng) = engine().lock() {
-        if eng.register_audio_file(&p) { 1 } else { 0 }
-    } else {
-        0
+    cache_wav(&p) as JBoolean
+}
+
+// Reading and decoding a file must not hold the render worker's engine lock.
+fn cache_wav(path: &str) -> bool {
+    if engine().lock().is_ok_and(|eng| eng.audio_cache.contains_key(path)) {
+        return true;
     }
+    let Some(audio) = crate::engine::load_sample(path) else { return false };
+    let Ok(mut eng) = engine().lock() else { return false };
+    eng.audio_cache.entry(path.to_owned()).or_insert(audio);
+    true
 }
 
 #[no_mangle]
@@ -214,6 +221,7 @@ pub unsafe extern "C" fn Java_studio_shyntax_soundcraft_nativeengine_RustAudioBr
     let Some(p) = jstring_to_rust(env, path) else {
         return 0;
     };
+    if !cache_wav(&p) { return 0; }
     if let Ok(mut eng) = engine().lock() {
         if eng.preview_audio_file(&p) { 1 } else { 0 }
     } else {
@@ -226,7 +234,7 @@ pub unsafe extern "C" fn Java_studio_shyntax_soundcraft_nativeengine_RustAudioBr
 /// meters_out[1] = master_peak_l
 /// meters_out[2] = master_peak_r
 /// meters_out[3] = active_step (-1 when stopped)
-/// meters_out[4 + i*2] = channel_id as f32, meters_out[5 + i*2] = peak
+/// meters_out[4 + i*2] = channel_id raw bits, meters_out[5 + i*2] = peak
 #[no_mangle]
 pub unsafe extern "C" fn Java_studio_shyntax_soundcraft_nativeengine_RustAudioBridge_nativeRenderBlock(
     env: JniEnv,
@@ -258,7 +266,7 @@ pub unsafe extern "C" fn Java_studio_shyntax_soundcraft_nativeengine_RustAudioBr
         for (idx, &(cid, pk)) in eng.channel_peaks.iter().enumerate() {
             let base = 4 + idx * 2;
             if base + 1 < m.len() {
-                m[base] = cid as f32;
+                m[base] = f32::from_bits(cid);
                 m[base + 1] = pk;
                 written_channels += 1;
             }
@@ -317,4 +325,30 @@ pub unsafe extern "C" fn Java_studio_shyntax_soundcraft_nativeengine_RustAudioBr
     let Some(src) = jstring_to_rust(env, source) else { return 0 };
     let Some(dst) = jstring_to_rust(env, destination) else { return 0 };
     crate::clip_edit::stretch_file(Path::new(&src), Path::new(&dst), offset, duration, factor) as JBoolean
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "C" fn Java_studio_shyntax_soundcraft_nativeengine_RustAudioBridge_nativeOpenOutput(
+    _env: JniEnv, _obj: JObject, rate: JInt, frames: JInt,
+) -> JBoolean {
+    crate::output::android::open(rate, frames) as JBoolean
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub unsafe extern "C" fn Java_studio_shyntax_soundcraft_nativeengine_RustAudioBridge_nativeSubmitOutput(
+    env: JniEnv, _obj: JObject, samples: JFloatArray,
+) -> JInt {
+    let mut status = -2;
+    with_float_array_mut(env, samples, |pcm| status = crate::output::android::submit(pcm));
+    status
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "C" fn Java_studio_shyntax_soundcraft_nativeengine_RustAudioBridge_nativeCloseOutput(
+    _env: JniEnv, _obj: JObject,
+) {
+    crate::output::android::close();
 }
