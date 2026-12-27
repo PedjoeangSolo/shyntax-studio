@@ -101,6 +101,11 @@ pub mod android {
         handle: Handle,
         queue: Box<AudioQueue>,
         limit: usize,
+        block_samples: usize,
+        last_shortages: u32,
+        last_xruns: i32,
+        burst: i32,
+        buffer_frames: i32,
     }
 
     impl Drop for Stream {
@@ -125,8 +130,9 @@ pub mod android {
         if !(128..=512).contains(&frames) {
             return false;
         }
-        let limit = frames as usize * 4;
-        let queue = Box::new(AudioQueue::new(limit));
+        let block_samples = frames as usize * 2;
+        // Reserve once for device priming and up to four software blocks.
+        let queue = Box::new(AudioQueue::new(16384));
         let mut builder = null_mut();
         let mut handle = null_mut();
         unsafe {
@@ -148,16 +154,23 @@ pub mod android {
             if result != 0 {
                 return false;
             }
+            let burst = AAudioStream_getFramesPerBurst(handle).clamp(1, 4096);
+            let buffer_frames = AAudioStream_setBufferSizeInFrames(handle, burst * 2).max(burst);
             let stream = Stream {
                 handle,
                 queue,
-                limit,
+                limit: block_samples * 2,
+                block_samples,
+                last_shortages: 0,
+                last_xruns: 0,
+                burst,
+                buffer_frames,
             };
-            let burst = AAudioStream_getFramesPerBurst(handle);
-            if burst > 0 {
-                AAudioStream_setBufferSizeInFrames(handle, burst * 2);
-            }
-            stream.queue.push(&vec![0.0; limit / 2], limit);
+            // The platform can request multiple callbacks at once while filling
+            // its hardware buffer. Prime silence once, then use the smaller limit.
+            let prime =
+                (buffer_frames as usize * 2 + block_samples).min(stream.queue.samples.len());
+            stream.queue.push(&vec![0.0; prime], prime);
             if AAudioStream_requestStart(handle) != 0 {
                 return false;
             }
@@ -169,8 +182,8 @@ pub mod android {
     // Negative codes signal a full queue (-1) or failed stream (-2).
     pub fn submit(samples: &[f32]) -> i32 {
         OUTPUT.with(|slot| {
-            let slot = slot.borrow();
-            let Some(stream) = slot.as_ref() else {
+            let mut slot = slot.borrow_mut();
+            let Some(stream) = slot.as_mut() else {
                 return -2;
             };
             unsafe {
@@ -181,7 +194,21 @@ pub mod android {
                     return -1;
                 }
                 let xruns = AAudioStream_getXRunCount(stream.handle).max(0);
-                xruns.saturating_add(stream.queue.shortages.load(Ordering::Relaxed) as i32)
+                let shortages = stream.queue.shortages.load(Ordering::Relaxed);
+                if shortages > stream.last_shortages {
+                    stream.limit =
+                        (stream.limit + stream.block_samples).min(4 * stream.block_samples);
+                    stream.last_shortages = shortages;
+                }
+                if xruns > stream.last_xruns && stream.buffer_frames < 4 * stream.burst {
+                    let requested = stream.buffer_frames + stream.burst;
+                    let actual = AAudioStream_setBufferSizeInFrames(stream.handle, requested);
+                    if actual > 0 {
+                        stream.buffer_frames = actual;
+                    }
+                    stream.last_xruns = xruns;
+                }
+                xruns.saturating_add(shortages as i32)
             }
         })
     }

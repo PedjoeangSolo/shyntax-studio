@@ -109,7 +109,7 @@ fun TransportBar(
                 Control(Icons.Rounded.MoreVert, "More", { expanded = true })
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
                     containerColor = Ink.BgSurface) {
-                    Text("$output  •  $underruns audio gaps", Modifier.padding(16.dp),
+                    Text("$output  •  Gangguan audio $underruns", Modifier.padding(16.dp),
                         color = Ink.TextSecondary, fontSize = 12.sp)
                     @Composable fun item(label: String, action: () -> Unit, enabled: Boolean = true) {
                         DropdownMenuItem(text = { Text(label) }, enabled = enabled,

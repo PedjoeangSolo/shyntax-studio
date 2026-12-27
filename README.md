@@ -6,7 +6,7 @@ Aplikasi Digital Audio Workstation (DAW) Android yang dibangun dengan arsitektur
 
 - Cubit dua jari di timeline Arrange untuk mengubah skala horizontal. Tombol zoom tetap tersedia di toolbar.
 - Transport bawah menyesuaikan lebar layar. Buka menu tiga titik untuk proyek, ekspor, kontrol tambahan dan statistik output. Indikator audio gaps menghitung kekurangan data antrean dan xrun perangkat sejak stream dibuka. Nilai ini bukan pengukuran latensi.
-- AAudio meminta mode low latency dengan dua blok antrean. Callback Rust hanya membaca antrean atomik dan mengisi bagian kosong dengan nol. Worker render terpisah masih menggunakan mutex untuk sinkronisasi data proyek. AudioTrack menangani perangkat yang gagal membuka AAudio atau kehilangan stream.
+- AAudio meminta mode low latency dengan dua blok antrean awal. Jika terjadi kekurangan data, antrean dapat bertambah hingga empat blok. Callback Rust hanya membaca antrean atomik dan mengisi bagian kosong dengan nol. Worker render terpisah masih menggunakan mutex untuk sinkronisasi data proyek. AudioTrack menangani perangkat yang gagal membuka AAudio atau kehilangan stream.
 - Impor mempertahankan kanal kiri dan kanan untuk preview, timeline, stretch, serta ekspor WAV. Rekaman mikrofon tetap mono. Audio multikanal menggunakan dua kanal pertama. Batas pemutaran 24 MiB dihitung dari WAV hasil decode.
 
 ## Shape

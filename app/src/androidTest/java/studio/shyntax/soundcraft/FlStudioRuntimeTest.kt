@@ -66,7 +66,7 @@ class FlStudioRuntimeTest {
         assertTrue(vm.uiState.value.pixelsPerBeat > scale)
         composeRule.waitUntil(10000) { vm.meters.value.output in listOf("AAudio", "AudioTrack") }
         composeRule.onNodeWithContentDescription("Play").performClick()
-        composeRule.waitUntil(10000) { vm.meters.value.playheadBeat > 0.1f }
+        composeRule.waitUntil(10000) { vm.meters.value.playheadBeat > 8f }
         composeRule.onNodeWithContentDescription("Stop").performClick()
         composeRule.onNodeWithContentDescription("More").performClick()
         captureScreen("shyntax-output")
