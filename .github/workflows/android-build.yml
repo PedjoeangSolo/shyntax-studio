@@ -132,15 +132,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            set +e
-            ./gradlew connectedDebugAndroidTest --no-daemon
-            TEST_RC=$?
-            adb shell am start -W -n studio.shyntax.soundcraft/.MainActivity
-            sleep 4
-            adb exec-out screencap -p > emulator-screen.png
+            adb shell wm size 1080x2160
+            adb shell wm density 360
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.captureStudio=true --no-daemon
+            adb pull /data/local/tmp/shyntax-arrange.png emulator-screen.png
+            adb pull /data/local/tmp/shyntax-curve.png emulator-curve.png
+            adb pull /data/local/tmp/shyntax-slice.png emulator-slice.png
             adb logcat -d -t 400 > emulator-logcat.txt
-            ls -lh emulator-screen.png emulator-logcat.txt
-            exit $TEST_RC
 
       - name: Upload Emulator Test Report, Screenshot & Logcat
         if: always()
@@ -148,7 +146,7 @@ jobs:
         with:
           name: android-emulator-test-results
           path: |
-            emulator-screen.png
+            emulator-*.png
             emulator-logcat.txt
             app/build/reports/androidTests/connected/
           if-no-files-found: ignore

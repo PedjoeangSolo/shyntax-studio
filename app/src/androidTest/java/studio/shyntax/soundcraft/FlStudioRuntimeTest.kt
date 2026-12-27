@@ -4,7 +4,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.ViewModelProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -26,6 +28,17 @@ class FlStudioRuntimeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    // Gradle removes the debug APK after connected tests. Capture while
+    // the activity is still visible and export through the emulator shell.
+    private fun captureScreen(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("captureStudio") == "true") {
+            composeRule.waitForIdle()
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            val fd = automation.executeShellCommand("screencap -p /data/local/tmp/$name.png")
+            ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
+        }
+    }
+
     @Test
     fun sliceStretchAndReopenAudio() {
         val vm = composeRule.runOnIdle {
@@ -34,15 +47,18 @@ class FlStudioRuntimeTest {
         fun audio() = vm.uiState.value.session.tracks.first { it.type == TrackType.AUDIO }
         composeRule.waitUntil(15000) { audio().clips.isNotEmpty() }
         val original = audio().clips.first()
+        captureScreen("shyntax-arrange")
         composeRule.runOnIdle { vm.selectClip(audio().id, original.id) }
         fun press(text: String) {
             composeRule.onNodeWithText(text).performScrollTo().performClick()
         }
         press("Shape")
         press("Fade in")
+        captureScreen("shyntax-curve")
         press("Apply curves")
         press("Shape")
         press("Slice")
+        captureScreen("shyntax-slice")
         press("Slice  1 · 2 · 3 · 4")
         composeRule.waitForIdle()
         val slices = audio().clips
