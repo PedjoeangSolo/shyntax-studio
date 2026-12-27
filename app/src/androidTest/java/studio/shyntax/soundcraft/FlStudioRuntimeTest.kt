@@ -21,34 +21,33 @@ class FlStudioRuntimeTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun mainActivityLaunchesWithRustEngineAndNavigatesAllFlTabs() {
+    fun mainActivityNavigatesStudioAndAppliesAutomation() {
         composeRule.waitForIdle()
         assertTrue("Rust engine library must be active inside MainActivity", RustAudioBridge.isLoaded)
 
-        // Verify top TransportBar with native RUST badge & primary FL tabs
         composeRule.onNodeWithText("RUST").assertExists()
-        composeRule.onNodeWithText("Playlist").assertExists()
+        composeRule.onNodeWithText("Arrange").assertExists()
 
-        // Step Sequencer (FL alternating Slate/Maroon grid + MPC pads)
+        composeRule.onNodeWithText("Shape").performScrollTo().performClick()
+        composeRule.onNodeWithText("Fade in").performScrollTo().performClick()
+        composeRule.onNodeWithText("Apply curves").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
         composeRule.onNodeWithText("Step Seq").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("MPC DRUM PADS").assertExists()
 
-        // Piano Roll
         composeRule.onNodeWithText("Piano Roll").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        // Mixer Console
         composeRule.onNodeWithText("Mixer").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("MASTER").assertExists()
 
-        // Built-in Samples Browser
         composeRule.onNodeWithText("Samples").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        // Back to Playlist + Open FL Right-Side Channel Rack Drawer & Bottom Keys Dock
-        composeRule.onNodeWithText("Playlist").performScrollTo().performClick()
+        composeRule.onNodeWithText("Arrange").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("RACK").performScrollTo().performClick()

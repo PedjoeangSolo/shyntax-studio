@@ -43,7 +43,7 @@ import studio.shyntax.soundcraft.model.TrackType
 import studio.shyntax.soundcraft.ui.theme.StudioColors
 
 /**
- * FL Studio Mobile-style 16-Step Channel Rack Sequencer:
+ * 16-Step Channel Rack Sequencer:
  * - Signature alternating 4-step Slate & Burgundy/Maroon buttons
  * - Real-time Swing slider (0%..50%) forwarded directly to the Rust sequencer
  * - 5 one-tap drum groove presets + responsive 2x4 MPC live pads
@@ -99,7 +99,7 @@ fun DrumSequencerView(
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Left: Classic FL Studio Mobile 16-Step Sequencer
+        // Left: Classic 16-Step Sequencer
         Column(
             modifier = Modifier
                 .weight(1.8f)
@@ -120,7 +120,7 @@ fun DrumSequencerView(
             ) {
                 Text(
                     text = drumTrack.name.uppercase(),
-                    color = StudioColors.FlOrange,
+                    color = StudioColors.Accent,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.6.sp
@@ -130,10 +130,10 @@ fun DrumSequencerView(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(5.dp))
-                            .background(if (sel) StudioColors.FlOrange else StudioColors.BgControl)
+                            .background(if (sel) StudioColors.Accent else StudioColors.BgControl)
                             .border(
                                 1.dp,
-                                if (sel) StudioColors.FlOrange else StudioColors.Border,
+                                if (sel) StudioColors.Accent else StudioColors.Border,
                                 RoundedCornerShape(5.dp)
                             )
                             .clickable { onSelectClip(drumTrack.id, c.id) }
@@ -141,7 +141,7 @@ fun DrumSequencerView(
                     ) {
                         Text(
                             text = c.name,
-                            color = if (sel) Color(0xFF1A0D02) else StudioColors.TextSecondary,
+                            color = if (sel) Color(0xFF101124) else StudioColors.TextSecondary,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -173,8 +173,8 @@ fun DrumSequencerView(
                         valueRange = 0f..0.5f,
                         modifier = Modifier.width(86.dp).height(22.dp),
                         colors = SliderDefaults.colors(
-                            thumbColor = StudioColors.FlOrange,
-                            activeTrackColor = StudioColors.FlOrange,
+                            thumbColor = StudioColors.Accent,
+                            activeTrackColor = StudioColors.Accent,
                             inactiveTrackColor = StudioColors.BgCanvas
                         )
                     )
@@ -233,7 +233,7 @@ fun DrumSequencerView(
                         Text(
                             text = "${s + 1}",
                             color = when {
-                                isCurrent -> StudioColors.FlOrange
+                                isCurrent -> StudioColors.Accent
                                 s % 4 == 0 -> StudioColors.TextPrimary
                                 else -> StudioColors.TextMuted
                             },
@@ -246,7 +246,7 @@ fun DrumSequencerView(
                                 .fillMaxWidth()
                                 .height(3.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(if (isCurrent) StudioColors.FlOrange else StudioColors.BgSurface)
+                                .background(if (isCurrent) StudioColors.Accent else StudioColors.BgSurface)
                         )
                     }
                 }
@@ -297,29 +297,25 @@ fun DrumSequencerView(
                             )
                         }
 
-                        // 16 FL Studio-style step buttons (4 Slate, 4 Maroon, 4 Slate, 4 Maroon)
+                        // Each downbeat has a brighter idle fill
                         for (s in 0..15) {
                             val active = pattern.isActive(pad.index, s)
                             val isPlayhead = s == activeStep
-                            val flGroupBg = if ((s / 4) % 2 == 0) {
-                                StudioColors.FlStepSlate
-                            } else {
-                                StudioColors.FlStepMaroon
-                            }
+                            val stepColor = if (s % 4 == 0) StudioColors.BorderLight else StudioColors.BgControl
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(if (active) StudioColors.FlOrange else flGroupBg)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (active) padColor else stepColor)
                                     .border(
                                         width = if (isPlayhead) 1.75.dp else 0.75.dp,
                                         color = when {
                                             isPlayhead -> Color.White
-                                            active -> Color(0xFFFFC187)
+                                            active -> padColor
                                             else -> StudioColors.Border
                                         },
-                                        shape = RoundedCornerShape(4.dp)
+                                        shape = RoundedCornerShape(50)
                                     )
                                     .clickable {
                                         onToggleStep(drumTrack.id, clip.id, pad.index, s)
@@ -359,7 +355,7 @@ fun DrumSequencerView(
         ) {
             Text(
                 text = "MPC DRUM PADS",
-                color = StudioColors.FlOrange,
+                color = StudioColors.Accent,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.sp

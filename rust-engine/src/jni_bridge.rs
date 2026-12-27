@@ -303,3 +303,18 @@ pub unsafe extern "C" fn Java_studio_shyntax_soundcraft_nativeengine_RustAudioBr
         Err(_) => 0,
     }
 }
+
+#[no_mangle]
+pub unsafe extern "C" fn Java_studio_shyntax_soundcraft_nativeengine_RustAudioBridge_nativeStretch(
+    env: JniEnv,
+    _obj: JObject,
+    source: JString,
+    destination: JString,
+    offset: JFloat,
+    duration: JFloat,
+    factor: JFloat,
+) -> JBoolean {
+    let Some(src) = jstring_to_rust(env, source) else { return 0 };
+    let Some(dst) = jstring_to_rust(env, destination) else { return 0 };
+    crate::clip_edit::stretch_file(Path::new(&src), Path::new(&dst), offset, duration, factor) as JBoolean
+}

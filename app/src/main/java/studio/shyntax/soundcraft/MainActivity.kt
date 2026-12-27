@@ -34,6 +34,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import studio.shyntax.soundcraft.ui.components.StudioRail
+import studio.shyntax.soundcraft.ui.components.ShapeEditor
 import studio.shyntax.soundcraft.model.TrackType
 import studio.shyntax.soundcraft.model.WorkspaceTab
 import studio.shyntax.soundcraft.ui.DawViewModel
@@ -122,52 +124,19 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
             .safeDrawingPadding()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            TransportBar(
-                session = state.session,
-                playheadBeat = meters.playheadBeat,
-                isPlaying = state.isPlaying,
-                isRecording = state.isRecording,
-                activeTab = state.activeTab,
-                canUndo = state.canUndo,
-                canRedo = state.canRedo,
-                masterLevel = maxOf(meters.masterLeft, meters.masterRight),
-                isRustActive = vm.audioEngine.isRustActive,
-                showRackDrawer = state.showRackDrawer,
-                showKeysDock = state.showKeysDock,
-                onPlayPause = { vm.togglePlay() },
-                onStop = { vm.stopAndReturnToZero() },
-                onRecord = {
-                    val granted = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.RECORD_AUDIO
-                    ) == PackageManager.PERMISSION_GRANTED
-                    if (granted) vm.toggleRecord(true)
-                    else micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                },
-                onToggleLoop = { vm.toggleLoop() },
-                onToggleMetronome = { vm.toggleMetronome() },
-                onUndo = { vm.undo() },
-                onRedo = { vm.redo() },
-                onSelectTab = { vm.selectTab(it) },
-                onToggleRack = { vm.toggleRackDrawer() },
-                onToggleKeys = { vm.toggleKeysDock() },
-                onOpenSessions = { vm.setShowSessionDialog(true) },
-                onOpenBounce = { vm.setShowBounceDialog(true) },
-                onOpenTempo = { vm.setShowTempoDialog(true) }
-            )
-
-            // Main FL Studio Mobile Workspace + Slide-Out Right Channel Rack Drawer
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) {
+                StudioRail(state.activeTab, vm::selectTab)
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                 ) {
                     when (state.activeTab) {
+                        WorkspaceTab.SHAPE -> ShapeEditor(vm, selectedTrack, selectedClip, state.stretching)
                         WorkspaceTab.EDIT -> EditWindow(
                             session = state.session,
                             playheadBeat = meters.playheadBeat,
@@ -184,7 +153,7 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
                                 when (track.type) {
                                     TrackType.INSTRUMENT -> vm.selectTab(WorkspaceTab.PIANO)
                                     TrackType.DRUM -> vm.selectTab(WorkspaceTab.DRUMS)
-                                    TrackType.AUDIO -> vm.setShowRackDrawer(true)
+                                    TrackType.AUDIO -> vm.selectTab(WorkspaceTab.SHAPE)
                                 }
                             },
                             onSeekBeat = { vm.seekToBeat(it) },
@@ -264,7 +233,6 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
                     }
                 }
 
-                // FL Studio Mobile Right-Side Instrument & FX Channel Rack Drawer
                 if (state.showRackDrawer) {
                     FlRackDrawer(
                         track = selectedTrack,
@@ -280,7 +248,6 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
                 }
             }
 
-            // FL Studio Mobile Collapsible Bottom Performance Dock (2-Octave Keys / 8 MPC Pads)
             if (state.showKeysDock) {
                 FlPerformanceDock(
                     track = selectedTrack,
@@ -289,6 +256,37 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
                     onTriggerDrum = { tid, pad -> vm.triggerDrumPad(tid, pad) }
                 )
             }
+            TransportBar(
+                session = state.session,
+                playheadBeat = meters.playheadBeat,
+                isPlaying = state.isPlaying,
+                isRecording = state.isRecording,
+                canUndo = state.canUndo,
+                canRedo = state.canRedo,
+                masterLevel = maxOf(meters.masterLeft, meters.masterRight),
+                isRustActive = vm.audioEngine.isRustActive,
+                showRackDrawer = state.showRackDrawer,
+                showKeysDock = state.showKeysDock,
+                onPlayPause = { vm.togglePlay() },
+                onStop = { vm.stopAndReturnToZero() },
+                onRecord = {
+                    val granted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (granted) vm.toggleRecord(true)
+                    else micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                },
+                onToggleLoop = { vm.toggleLoop() },
+                onToggleMetronome = { vm.toggleMetronome() },
+                onUndo = { vm.undo() },
+                onRedo = { vm.redo() },
+                onToggleRack = { vm.toggleRackDrawer() },
+                onToggleKeys = { vm.toggleKeysDock() },
+                onOpenSessions = { vm.setShowSessionDialog(true) },
+                onOpenBounce = { vm.setShowBounceDialog(true) },
+                onOpenTempo = { vm.setShowTempoDialog(true) }
+            )
         }
 
         SnackbarHost(

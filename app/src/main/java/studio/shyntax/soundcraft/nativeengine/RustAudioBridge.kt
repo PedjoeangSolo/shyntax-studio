@@ -1,6 +1,7 @@
 package studio.shyntax.soundcraft.nativeengine
 
 import studio.shyntax.soundcraft.model.effectParamSpecs
+import studio.shyntax.soundcraft.model.encodeCurve
 import studio.shyntax.soundcraft.model.EffectType
 import studio.shyntax.soundcraft.model.Session
 import studio.shyntax.soundcraft.model.SynthPreset
@@ -21,6 +22,7 @@ object RustAudioBridge {
         false
     }
 
+    external fun nativeStretch(source: String, dest: String, offset: Float, duration: Float, factor: Float): Boolean
     external fun nativeInit(sampleRate: Int)
     external fun nativeSyncProject(wire: String)
     external fun nativeSetPlaying(playing: Boolean)
@@ -117,6 +119,9 @@ object RustAudioBridge {
                 }
                 sb.append('|')
                 sb.append((c.audioFilePath ?: "").replace('|', '_'))
+                    .append('|').append(c.sourceOffset)
+                    .append('|').append(c.levelCurve.encodeCurve())
+                    .append('|').append(c.panCurve.encodeCurve())
                 sb.append('\n')
 
                 for (n in c.notes) {

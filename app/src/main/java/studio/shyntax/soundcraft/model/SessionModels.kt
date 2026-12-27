@@ -50,7 +50,8 @@ enum class EditTool(val label: String) {
 }
 
 enum class WorkspaceTab(val label: String) {
-    EDIT("Playlist"),
+    EDIT("Arrange"),
+    SHAPE("Shape"),
     DRUMS("Step Seq"),
     PIANO("Piano Roll"),
     MIX("Mixer"),
@@ -58,14 +59,14 @@ enum class WorkspaceTab(val label: String) {
 }
 
 enum class DrumPadInfo(val index: Int, val nameLabel: String, val shortLabel: String, val colorHex: Long) {
-    KICK(0, "Kick", "KCK", 0xFFFF6B35),
-    SNARE(1, "Snare", "SNR", 0xFFF59E0B),
+    KICK(0, "Kick", "KCK", 0xFFEB92BF),
+    SNARE(1, "Snare", "SNR", 0xFFC0A6FF),
     CLAP(2, "Clap", "CLP", 0xFFEC4899),
     CLOSED_HAT(3, "Closed Hat", "CHH", 0xFF38BDF8),
     OPEN_HAT(4, "Open Hat", "OHH", 0xFF22D3EE),
     LOW_TOM(5, "Low Tom", "LTM", 0xFFA78BFA),
     HIGH_TOM(6, "High Tom", "HTM", 0xFF818CF8),
-    CRASH(7, "Crash", "CRS", 0xFF34D399)
+    CRASH(7, "Crash", "CRS", 0xFF74E6D1)
 }
 
 data class PluginParamSpec(
@@ -191,6 +192,9 @@ data class Clip(
     val notes: List<MidiNote> = emptyList(),
     val drumPattern: DrumPattern? = null,
     val audioFilePath: String? = null,
+    val sourceOffset: Float = 0f,
+    val levelCurve: List<Knot> = emptyList(),
+    val panCurve: List<Knot> = emptyList(),
     val waveformPeaks: List<Float> = emptyList(),
     val gainDb: Float = 0f,
     val muted: Boolean = false
@@ -221,7 +225,7 @@ data class Marker(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
     val beat: Float,
-    val colorHex: Long = 0xFFFF8A2B
+    val colorHex: Long = 0xFF74E6D1
 )
 
 data class Session(
@@ -246,11 +250,11 @@ data class Session(
 object TrackPalette {
     val colors: List<Long> = listOf(
         0xFF2DD4BF, // FL Mint / Teal
-        0xFFFF6B35, // FL Classic Orange-Red (Drums)
-        0xFFF59E0B, // FL Gold / Amber (Lead)
+        0xFFEB92BF, // Rose (Drums)
+        0xFFC0A6FF, // Lavender / Amber (Lead)
         0xFF8B5CF6, // FL Violet (Bass)
         0xFF38BDF8, // FL Sky Cyan (Audio)
-        0xFF34D399, // FL Emerald (Loops)
+        0xFF74E6D1, // FL Emerald (Loops)
         0xFFEC4899, // FL Rose
         0xFF60A5FA  // FL Blue
     )

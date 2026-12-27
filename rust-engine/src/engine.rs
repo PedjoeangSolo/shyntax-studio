@@ -294,6 +294,10 @@ impl DawEngine {
                 rack.process(&ch.fx, &mut self.trk_l[..frames], &mut self.trk_r[..frames]);
             }
 
+            if is_playing {
+                crate::clip_edit::automate(&ch.clips, block_start, beats_per_sample,
+                    &mut self.trk_l[..frames], &mut self.trk_r[..frames]);
+            }
             let gain = if audible { db_to_linear(ch.volume_db) } else { 0.0 };
             let angle = (ch.pan.clamp(-1.0, 1.0) + 1.0) * FRAC_PI_4;
             let pan_l = angle.cos() * gain;
@@ -503,6 +507,8 @@ impl DawEngine {
                     rack.process(&ch.fx, &mut trk_l[..count], &mut trk_r[..count]);
                 }
 
+                crate::clip_edit::automate(&ch.clips, b_start, beats_per_sample,
+                    &mut trk_l[..count], &mut trk_r[..count]);
                 let gain = if audible { db_to_linear(ch.volume_db) } else { 0.0 };
                 let angle = (ch.pan.clamp(-1.0, 1.0) + 1.0) * FRAC_PI_4;
                 let pan_l = angle.cos() * gain;
@@ -657,9 +663,9 @@ fn render_audio_clips(
 
         for i in 0..out_l.len() {
             let cur_beat = block_start + (i as f64 / sr) * beats_per_sec;
-            if cur_beat >= c_start && cur_beat <= c_end {
+            if cur_beat >= c_start && cur_beat < c_end {
                 let elapsed_sec = (cur_beat - c_start) / beats_per_sec;
-                let src_pos = elapsed_sec * src_rate;
+                let src_pos = (clip.offset_sec as f64 + elapsed_sec) * src_rate;
                 let idx0 = src_pos as usize;
                 if idx0 < samples.len() {
                     let frac = (src_pos - idx0 as f64) as f32;
@@ -772,6 +778,9 @@ pub fn parse_project_wire(wire: &str) -> ProjectState {
                         has_drum_pattern: parts[5] == "1",
                         drum_rows: rows,
                         audio_path,
+                        offset_sec: parts.get(8).and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.0).max(0.0),
+                        level: crate::clip_edit::curve(parts.get(9).unwrap_or(&"")),
+                        balance: crate::clip_edit::curve(parts.get(10).unwrap_or(&"")),
                         notes: Vec::new(),
                     });
                 }
@@ -793,4 +802,25 @@ pub fn parse_project_wire(wire: &str) -> ProjectState {
     }
 
     proj
+}
+
+#[cfg(test)]
+mod clip_tests {
+    use super::*;
+
+    #[test]
+    fn slices_use_source_offset_and_apply_both_curves() {
+        let project = parse_project_wire("P|60|4|0|0|8|0|0|0|0\nC|1|2|0|0|0|0|0|0|1|0|0|0|0\nL|0|1|0|1|0||test.wav|1|0:0,1:1|0:0,1:1");
+        let clips = &project.channels[0].clips;
+        let cache = HashMap::from([("test.wav".to_string(), DecodedAudio {
+            sample_rate: 4, channels: 1, mono: vec![0.,0.,0.,0.,1.,1.,1.,1.,1.]
+        })]);
+        let mut left = [0.0; 5];
+        let mut right = left;
+        render_audio_clips(clips, &cache, 0.0, 60.0, 4, &mut left, &mut right);
+        assert_eq!(left, [1.,1.,1.,1.,0.]);
+        crate::clip_edit::automate(clips, 0.0, 0.25, &mut left, &mut right);
+        assert_eq!(left, [0.,0.25,0.5,0.375,0.]);
+        assert_eq!(right, [0.,0.125,0.5,0.75,0.]);
+    }
 }

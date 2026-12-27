@@ -42,7 +42,7 @@ import studio.shyntax.soundcraft.model.midiNoteName
 import studio.shyntax.soundcraft.ui.theme.StudioColors
 
 /**
- * FL Studio Mobile-style collapsible bottom Performance Dock:
+ * collapsible bottom Performance Dock:
  * - Shows a 2-octave playable touchscreen piano keyboard for Instrument tracks
  * - Automatically switches to 8 responsive MPC Drum Pads for Drum tracks
  */
@@ -80,7 +80,7 @@ fun FlPerformanceDock(
         ) {
             Text(
                 text = if (track.type == TrackType.DRUM) "DRUM PADS · ${track.name}" else "KEYS · ${track.name} (${track.synthPreset.label})",
-                color = StudioColors.FlOrange,
+                color = StudioColors.Accent,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -173,7 +173,7 @@ fun FlPerformanceDock(
                             if (off % 12 == 0) {
                                 Text(
                                     text = midiNoteName(midi),
-                                    color = StudioColors.FlOrangeDark,
+                                    color = StudioColors.AccentDark,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -193,7 +193,7 @@ fun FlPerformanceDock(
                             .height(blackH)
                             .clip(RoundedCornerShape(bottomStart = 5.dp, bottomEnd = 5.dp))
                             .background(Color(0xFF171A21))
-                            .border(1.dp, Color(0xFF3A414E), RoundedCornerShape(bottomStart = 5.dp, bottomEnd = 5.dp))
+                            .border(1.dp, Color(0xFF3C4063), RoundedCornerShape(bottomStart = 5.dp, bottomEnd = 5.dp))
                             .pointerInput(midi) {
                                 detectTapGestures(onPress = {
                                     val tid = latestTrackId

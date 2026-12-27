@@ -5,16 +5,16 @@
     android:viewportWidth="36"
     android:viewportHeight="36">
     <path
-        android:fillColor="#FF20242B"
+        android:fillColor="#FF191B34"
         android:pathData="M7,2h22a5,5 0,0 1,5 5v22a5,5 0,0 1,-5 5H7a5,5 0,0 1,-5 -5V7a5,5 0,0 1,5 -5z" />
     <path
-        android:strokeColor="#FFFF8A2B"
+        android:strokeColor="#FF74E6D1"
         android:strokeWidth="1.5"
         android:fillColor="#00000000"
         android:pathData="M7,2.75h22a4.25,4.25 0,0 1,4.25 4.25v22a4.25,4.25 0,0 1,-4.25 4.25H7a4.25,4.25 0,0 1,-4.25 -4.25V7a4.25,4.25 0,0 1,4.25 -4.25z" />
-    <!-- Signature FL Orange Shyntax S mark -->
+    <!-- Signature Mint Shyntax S mark -->
     <path
-        android:fillColor="#FFFF8A2B"
+        android:fillColor="#FF74E6D1"
         android:pathData="M26,9.5 L15.5,9.5 L10,16.5 L21.5,16.5 L19.5,20.5 L11.5,20.5 L9.5,26.5 L21,26.5 L26.5,19 L15.5,19 L17.5,15 L24.5,15 Z" />
     <path
         android:fillColor="#FFFFC187"

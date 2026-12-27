@@ -1,5 +1,8 @@
 package studio.shyntax.soundcraft.ui
 
+import studio.shyntax.soundcraft.model.region
+import studio.shyntax.soundcraft.model.slice
+import studio.shyntax.soundcraft.nativeengine.RustAudioBridge
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -63,6 +66,7 @@ data class DawUiState(
     val showKeysDock: Boolean = false,
     val savedSessions: List<SavedSessionInfo> = emptyList(),
     val libraryItems: List<AudioLibraryItem> = emptyList(),
+    val stretching: Boolean = false,
     val isBouncing: Boolean = false,
     val bounceReport: BounceReport? = null,
     val statusMessage: String? = null,
@@ -184,7 +188,10 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Navigation & Tools
-    fun selectTab(tab: WorkspaceTab) = _uiState.update { it.copy(activeTab = tab) }
+    fun selectTab(tab: WorkspaceTab) = _uiState.update {
+        if (tab == WorkspaceTab.SHAPE) it.copy(activeTab = tab, showRackDrawer = false, showKeysDock = false)
+        else it.copy(activeTab = tab)
+    }
     fun selectEditMode(mode: EditMode) = _uiState.update { it.copy(editMode = mode) }
     fun selectEditTool(tool: EditTool) = _uiState.update { it.copy(editTool = tool) }
     fun zoomTimeline(factor: Float) = _uiState.update {
@@ -409,6 +416,56 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(selectedTrackId = trackId, selectedClipId = clip.id) }
     }
 
+    fun applyClipEdit(trackId: String, clip: Clip, replacement: List<Clip>) {
+        val session = _uiState.value.session
+        val track = session.tracks.firstOrNull { it.id == trackId } ?: return
+        if (clip !in track.clips || replacement.isEmpty()) return
+        val clips = track.clips.flatMap { if (it.id == clip.id) replacement else listOf(it) }
+        val tracks = session.tracks.map { if (it.id == trackId) it.copy(clips = clips) else it }
+        val end = clips.maxOf { it.startBeat + it.lengthBeats }
+        commitSession(session.copy(tracks = tracks, lengthBeats = maxOf(session.lengthBeats, end)))
+        _uiState.update { it.copy(selectedTrackId = trackId, selectedClipId = replacement.first().id, activeTab = WorkspaceTab.EDIT) }
+    }
+
+    fun sliceAudio(trackId: String, clip: Clip, count: Int, order: List<Int>) {
+        applyClipEdit(trackId, clip, clip.slice(count, order, _uiState.value.session.bpm))
+    }
+
+    fun stretchAudio(trackId: String, clip: Clip, factor: Float) {
+        val path = clip.audioFilePath ?: return
+        if (_uiState.value.stretching || !RustAudioBridge.isLoaded) return
+        val session = _uiState.value.session
+        val duration = clip.lengthBeats * 60f / session.bpm
+        if (duration > 120f) return showStatus("Pilih potongan maksimal 120 detik")
+        _uiState.update { it.copy(stretching = true) }
+        viewModelScope.launch {
+            val file = repo.newRecordingFile("stretch")
+            var saved = false
+            try {
+                val peaks = withContext(Dispatchers.IO) {
+                    check(RustAudioBridge.nativeStretch(path, file.absolutePath, clip.sourceOffset, duration, factor))
+                    check(RustAudioBridge.nativeRegisterAudioFile(file.absolutePath))
+                    WavUtils.computePeaksFromWavFile(file)
+                }
+                if (_uiState.value.session !== session) {
+                    showStatus("Proyek berubah. Ulangi stretch.")
+                    return@launch
+                }
+                val result = clip.copy(audioFilePath = file.absolutePath, sourceOffset = 0f,
+                    waveformPeaks = peaks, lengthBeats = clip.lengthBeats * factor)
+                applyClipEdit(trackId, clip, listOf(result))
+                saved = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showStatus("Stretch gagal. Gunakan WAV hingga 64 MiB dengan audio yang valid.")
+            } finally {
+                if (!saved) file.delete()
+                _uiState.update { it.copy(stretching = false) }
+            }
+        }
+    }
+
     fun duplicateSelectedClip() {
         val s = _uiState.value.session
         val tid = _uiState.value.selectedTrackId ?: return
@@ -447,8 +504,9 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
         val relSplit = beat - clip.startBeat
         val leftNotes = clip.notes.filter { it.startBeat < relSplit }
         val rightNotes = clip.notes.filter { it.startBeat >= relSplit }.map { it.copy(startBeat = it.startBeat - relSplit) }
-        val left = clip.copy(lengthBeats = relSplit, notes = leftNotes)
-        val right = clip.copy(
+        val fraction = relSplit / clip.lengthBeats
+        val left = clip.region(0f, fraction, s.bpm).copy(notes = leftNotes)
+        val right = clip.region(fraction, 1f, s.bpm).copy(
             id = java.util.UUID.randomUUID().toString(),
             name = "${clip.name} B",
             startBeat = beat,

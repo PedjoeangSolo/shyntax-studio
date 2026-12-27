@@ -1,6 +1,15 @@
 # Shyntax Studio Mobile (Kotlin + Rust DAW)
 
-Aplikasi Digital Audio Workstation (DAW) Android bergaya **FL Studio Mobile** yang dibangun dengan arsitektur hybrid **Kotlin (Jetpack Compose UI & Android I/O)** + **Rust (`libshyntax_engine.so` Native Real-Time DSP/Synth Engine via JNI)**.
+Aplikasi Digital Audio Workstation (DAW) Android yang dibangun dengan arsitektur hybrid **Kotlin (Jetpack Compose UI & Android I/O)** + **Rust (`libshyntax_engine.so` Native Real-Time DSP/Synth Engine via JNI)**.
+
+## Shape
+
+Pilih klip di Arrange dan buka Shape. Ketuk dua kali klip audio untuk langsung membuka editor.
+
+- **Volume dan Pan**. Ketuk grafik untuk menambah atau mengganti titik pada grid 1/32 panjang klip. Tekan lama untuk menghapus titik interior. Apply curves menyimpan kedua kurva. Perubahan mengikuti panjang klip dan mengatur hasil track sesudah efek, termasuk semua suara yang tumpang tindih pada track itu. Dua kurva aktif pada posisi yang sama dikalikan.
+- **Slice**. Pilih 2, 4, 8, atau 16 bagian. Ketuk segmen untuk menentukan urutan, termasuk pengulangan. Posisi yang belum diisi mengikuti urutan asal. Tombol Slice menampilkan urutan hasil dan membagi klip secara nondestruktif.
+- **Stretch**. Pilih durasi 50–200% dan tekan Stretch. Rust memproses audio mono dengan WSOLA di luar thread playback dan menulis WAV baru. Batas durasi sumber 120 detik dan ukuran file 64 MiB. Transien atau materi kompleks bisa mengalami artefak. Klip lain tetap pada posisinya.
+- Terapkan satu operasi sebelum beralih atau meninggalkan editor. Undo dan Redo tersedia pada transport. Simpan sesi untuk membuka ulang kurva dan posisi sampel. Pertahankan berkas WAV sumber dan hasil stretch.
 
 ## Modulasi stereo
 
@@ -25,12 +34,12 @@ Menangani seluruh pemrosesan audio real-time dan offline tanpa garbage-collectio
 - **Resampling & Offline WAV Bounce:** Linear-interpolated resampling untuk audio clip & WAV preview + offline 16-bit stereo WAV bounce lock-free (tidak memblokir audio thread).
 
 ### 2. Kotlin + Jetpack Compose (`app/`)
-Menangani antarmuka bergaya **FL Studio Mobile** (tema dark graphite `#171A1F` + FL Orange `#FF8A2B`) dan integrasi platform Android:
-- **Top Transport Bar:** Badge status engine `RUST`, Play/Stop/Record/Loop/Metronome, LCD `001:01:01` + BPM, tab **Playlist / Step Seq / Piano Roll / Mixer / Samples**, Undo/Redo, tombol toggle **RACK** & **KEYS**, VU meter, dan export **WAV**.
-- **Right-Side Channel Rack Drawer (`RACK`):** Drawer geser ala FL Studio Mobile untuk memilih preset synth, mengatur knob `Cutoff / Resonance / Detune / Attack / Release` secara live, serta mengelola stack FX (tambah, bypass, preset 1-tap, parameter).
+Navigasi Shyntax di kiri, kontrol transport di bawah, dengan latar nila serta aksen mint dan lavender.
+- **Bottom Transport Bar:** Badge status engine `RUST`, Play/Stop/Record/Loop/Metronome, LCD `001:01:01` + BPM, tab **Arrange / Shape / Step Seq / Piano Roll / Mixer / Samples**, Undo/Redo, tombol toggle **RACK** & **KEYS**, VU meter, dan export **WAV**.
+- **Right-Side Channel Rack Drawer (`RACK`):** Panel untuk memilih preset synth, mengatur knob `Cutoff / Resonance / Detune / Attack / Release` secara live, serta mengelola stack FX (tambah, bypass, preset 1-tap, parameter).
 - **Bottom Performance Dock (`KEYS`):** Dock bawah yang bisa dibuka/tutup — otomatis menampilkan **keyboard piano 2 oktaf** (`Oct -` / `Oct +`) untuk track Instrument atau **8 MPC Live Drum Pads** untuk track Drum.
-- **Step Sequencer (FL Style):** Tombol 16-step bergantian **4 Slate & 4 Maroon**, slider **Swing** real-time, 5 preset groove (`Basic`, `House`, `Trap`, `EDM`, `Boom-Bap`), dan 2×4 Live Pads.
-- **Playlist, Piano Roll, Mixer & Samples:** Multitrack timeline dengan waveform preview, vertical console faders + LED meters, Piano Roll sentuh, 40 sample/loop WAV offline (`scripts/generate_audio_library.py`), rekaman mikrofon streaming langsung ke disk, serta import MP3/M4A/AAC/OGG/FLAC/WAV via `MediaExtractor` + `MediaCodec`.
+- **Step Sequencer:** 16 langkah dengan warna per instrumen, slider **Swing** real-time, 5 preset groove (`Basic`, `House`, `Trap`, `EDM`, `Boom-Bap`), dan 2×4 Live Pads.
+- **Arrange, Piano Roll, Mixer & Samples:** Multitrack timeline dengan waveform preview, vertical console faders + LED meters, Piano Roll sentuh, 40 sample/loop WAV offline (`scripts/generate_audio_library.py`), rekaman mikrofon streaming langsung ke disk, serta import MP3/M4A/AAC/OGG/FLAC/WAV via `MediaExtractor` + `MediaCodec`.
 
 ## Build & Tes Lokal
 
@@ -68,7 +77,7 @@ Hasil APK (termasuk `libshyntax_engine.so` untuk `arm64-v8a`, `armeabi-v7a`, dan
     ├── main/assets/audio/               # 40 file WAV offline (Drums, Instruments, Loops)
     ├── test/java/studio/shyntax/soundcraft/
     └── main/java/studio/shyntax/soundcraft/
-        ├── MainActivity.kt              # Layout FL Studio Mobile (Transport + Workspace + Rack + Keys)
+        ├── MainActivity.kt              # Layout Shyntax (Transport + Workspace + Rack + Keys)
         ├── nativeengine/RustAudioBridge.kt
         ├── model/                       # SessionModels, PresetLibrary
         ├── audio/                       # AudioEngine (AudioTrack + AudioRecord + Rust JNI), MediaAudioDecoder

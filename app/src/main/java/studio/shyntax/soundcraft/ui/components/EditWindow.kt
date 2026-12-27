@@ -130,8 +130,8 @@ fun EditWindow(
                     label = mode.label,
                     selected = sel,
                     borderBrush = StudioColors.PrimaryGradient,
-                    selectedBg = StudioColors.FlOrange.copy(alpha = 0.2f),
-                    selectedText = StudioColors.FlOrange,
+                    selectedBg = StudioColors.Accent.copy(alpha = 0.2f),
+                    selectedText = StudioColors.Accent,
                     onClick = { onSelectMode(mode) }
                 )
             }
@@ -150,7 +150,7 @@ fun EditWindow(
                     label = tool.label,
                     selected = sel,
                     borderBrush = StudioColors.SmartToolBorderGradient,
-                    selectedBg = StudioColors.FlOrange.copy(alpha = 0.22f),
+                    selectedBg = StudioColors.Accent.copy(alpha = 0.22f),
                     selectedText = Color.White,
                     onClick = { onSelectTool(tool) }
                 )
@@ -168,7 +168,7 @@ fun EditWindow(
             GlassIconAction(Icons.Default.ZoomOut, "Zoom Out") { onZoom(0.8f) }
             GlassIconAction(Icons.Default.ZoomIn, "Zoom In") { onZoom(1.25f) }
 
-            // FL Orange + Track CTA
+            // Mint + Track CTA
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(7.dp))
@@ -178,8 +178,8 @@ fun EditWindow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "New Track", tint = Color(0xFF1A0D02), modifier = Modifier.size(14.dp))
-                Text("Track", color = Color(0xFF1A0D02), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Icon(Icons.Default.Add, contentDescription = "New Track", tint = Color(0xFF101124), modifier = Modifier.size(14.dp))
+                Text("Track", color = Color(0xFF101124), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
 
@@ -206,7 +206,7 @@ fun EditWindow(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(StudioColors.FlOrange.copy(alpha = 0.55f))
+                        .background(StudioColors.Accent.copy(alpha = 0.55f))
                 )
             }
 
@@ -229,7 +229,7 @@ fun EditWindow(
                             }
                         }
                 ) {
-                    // FL Orange loop range bar along top of ruler
+                    // Mint loop range bar along top of ruler
                     if (session.loopEnabled && session.loopEndBeat > session.loopStartBeat) {
                         Box(
                             modifier = Modifier
@@ -268,7 +268,7 @@ fun EditWindow(
                     session.markers.forEach { m ->
                         val badgeColor = when {
                             m.name.equals("Intro", ignoreCase = true) -> StudioColors.PlayGreen
-                            m.name.equals("Groove", ignoreCase = true) -> StudioColors.FlOrange
+                            m.name.equals("Groove", ignoreCase = true) -> StudioColors.Accent
                             else -> Color(m.colorHex)
                         }
                         Box(
@@ -280,13 +280,13 @@ fun EditWindow(
                         ) {
                             Text(
                                 text = m.name,
-                                color = Color(0xFF171A1F),
+                                color = Color(0xFF101124),
                                 fontSize = 8.5.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
                     }
-                    // FL Orange playhead shield handle in ruler
+                    // Mint playhead shield handle in ruler
                     Canvas(
                         modifier = Modifier
                             .offset(x = (playheadBeat * pixelsPerBeat - 6f).dp)
@@ -302,7 +302,7 @@ fun EditWindow(
                             lineTo(cx - 5.dp.toPx(), 8.dp.toPx())
                             close()
                         }
-                        drawPath(shield, color = StudioColors.FlOrange)
+                        drawPath(shield, color = StudioColors.Accent)
                         drawLine(
                             color = Color.White,
                             start = Offset(cx, 12.dp.toPx()),
@@ -681,22 +681,14 @@ private fun TimelineClipBlock(
     Box(
         modifier = Modifier
             .offset(x = (clip.startBeat * pixelsPerBeat).dp, y = 4.dp)
-            .width((clip.lengthBeats * pixelsPerBeat).dp.coerceAtLeast(28.dp))
+            .width((clip.lengthBeats * pixelsPerBeat).dp.coerceAtLeast(2.dp))
             .height(TRACK_ROW_HEIGHT - 8.dp)
-            .clip(RoundedCornerShape(7.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        color.copy(alpha = if (clip.muted) 0.08f else 0.28f),
-                        color.copy(alpha = if (clip.muted) 0.05f else 0.12f),
-                        StudioColors.BgPanel.copy(alpha = 0.9f)
-                    )
-                )
-            )
+            .clip(RoundedCornerShape(12.dp))
+            .background(color.copy(alpha = if (clip.muted) 0.06f else 0.18f))
             .border(
-                width = if (isSelected) 1.8.dp else 1.2.dp,
-                color = if (isSelected) Color.White else color.copy(alpha = 0.88f),
-                shape = RoundedCornerShape(7.dp)
+                width = if (isSelected) 2.dp else 1.dp,
+                color = if (isSelected) StudioColors.Teal else color.copy(alpha = 0.44f),
+                shape = RoundedCornerShape(12.dp)
             )
             .pointerInput(clip.id) {
                 detectTapGestures(
@@ -796,6 +788,16 @@ private fun TimelineClipBlock(
                     )
                 }
             }
+            for (lane in listOf(clip.levelCurve, clip.panCurve)) {
+                lane.zipWithNext { a, b ->
+                    drawLine(
+                        if (lane === clip.levelCurve) StudioColors.Teal else StudioColors.NeonViolet,
+                        Offset(a.x * size.width, (1f - a.y) * size.height),
+                        Offset(b.x * size.width, (1f - b.y) * size.height),
+                        2.dp.toPx()
+                    )
+                }
+            }
         }
     }
 }
@@ -877,7 +879,7 @@ private fun TrackTogglePill(label: String, active: Boolean, activeColor: Color, 
     ) {
         Text(
             text = label,
-            color = if (active) Color(0xFF171A1F) else StudioColors.TextSecondary,
+            color = if (active) Color(0xFF101124) else StudioColors.TextSecondary,
             fontSize = 9.5.sp,
             fontWeight = FontWeight.Bold
         )

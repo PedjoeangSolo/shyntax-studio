@@ -1,5 +1,7 @@
 package studio.shyntax.soundcraft.data
 
+import studio.shyntax.soundcraft.model.encodeCurve
+import studio.shyntax.soundcraft.model.decodeCurve
 import android.content.Context
 import android.net.Uri
 import org.json.JSONArray
@@ -160,6 +162,9 @@ class SessionRepository(private val context: Context) {
                                     put("startBeat", c.startBeat.toDouble())
                                     put("lengthBeats", c.lengthBeats.toDouble())
                                     put("colorHex", c.colorHex)
+                                    put("sourceOffset", c.sourceOffset.toDouble())
+                                    put("levelCurve", c.levelCurve.encodeCurve())
+                                    put("panCurve", c.panCurve.encodeCurve())
                                     put("gainDb", c.gainDb.toDouble())
                                     put("muted", c.muted)
                                     c.audioFilePath?.let { put("audioFilePath", it) }
@@ -268,6 +273,9 @@ class SessionRepository(private val context: Context) {
                                 drumPattern = drumPattern,
                                 audioFilePath = if (c.has("audioFilePath")) c.optString("audioFilePath") else null,
                                 waveformPeaks = peaks,
+                                sourceOffset = c.optDouble("sourceOffset", 0.0).toFloat().coerceAtLeast(0f),
+                                levelCurve = decodeCurve(c.optString("levelCurve", "")),
+                                panCurve = decodeCurve(c.optString("panCurve", "")),
                                 gainDb = c.optDouble("gainDb", 0.0).toFloat(),
                                 muted = c.optBoolean("muted", false)
                             )

@@ -133,6 +133,9 @@ pub struct Clip {
     pub drum_rows: [u16; 8],
     pub has_drum_pattern: bool,
     pub audio_path: Option<String>,
+    pub offset_sec: f32,
+    pub level: Vec<(f32, f32)>,
+    pub balance: Vec<(f32, f32)>,
 }
 
 #[derive(Clone, Debug)]

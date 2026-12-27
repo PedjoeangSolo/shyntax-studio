@@ -176,7 +176,7 @@ fun PianoRollView(
                     ) {
                         Text(
                             text = midiNoteName(pitch),
-                            color = if (black) StudioColors.TextSecondary else Color(0xFF171A1F),
+                            color = if (black) StudioColors.TextSecondary else Color(0xFF101124),
                             fontSize = 9.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = if (isC) FontWeight.Bold else FontWeight.Medium

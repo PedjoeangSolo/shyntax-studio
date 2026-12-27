@@ -1,5 +1,6 @@
 //! Shyntax Studio native Rust audio engine (FL Studio Mobile-style DAW core).
 
+mod clip_edit;
 pub mod drums;
 pub mod dsp;
 pub mod engine;

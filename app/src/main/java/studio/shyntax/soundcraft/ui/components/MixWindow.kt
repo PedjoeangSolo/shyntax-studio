@@ -275,7 +275,7 @@ private fun MasterStrip(
             .fillMaxHeight()
             .clip(RoundedCornerShape(10.dp))
             .background(StudioColors.BgSurface)
-            .border(1.dp, StudioColors.FlOrange.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+            .border(1.dp, StudioColors.Accent.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -287,7 +287,7 @@ private fun MasterStrip(
                 .clip(RoundedCornerShape(2.dp))
                 .background(StudioColors.PrimaryGradient)
         )
-        Text("MASTER", color = StudioColors.FlOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("MASTER", color = StudioColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Text("Stereo Out 1-2", color = StudioColors.TextMuted, fontSize = 9.sp)
         MixerButton(if (muted) "MUTED" else "MUTE", muted, StudioColors.MuteBlue, Modifier.fillMaxWidth(), onToggleMute)
         Row(
@@ -298,7 +298,7 @@ private fun MasterStrip(
             VerticalConsoleFader(
                 value = volumeDb,
                 valueRange = -48f..6f,
-                accent = StudioColors.FlOrange,
+                accent = StudioColors.Accent,
                 onValueChange = onChangeVolume,
                 modifier = Modifier
                     .weight(1f)
@@ -312,7 +312,7 @@ private fun MasterStrip(
         }
         Text(
             text = if (volumeDb <= -47.5f) "-∞ dB" else "%+.1f dB".format(volumeDb),
-            color = StudioColors.FlOrange,
+            color = StudioColors.Accent,
             fontFamily = FontFamily.Monospace,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
@@ -446,7 +446,7 @@ private fun VerticalConsoleFader(
                 cornerRadius = CornerRadius(trackW / 2f, trackW / 2f)
             )
 
-            // FL Studio graphite fader cap
+            // Indigo fader cap
             val capW = 28.dp.toPx()
             val capH = 14.dp.toPx()
             drawRoundRect(
@@ -478,7 +478,7 @@ private fun MixerButton(label: String, active: Boolean, color: Color, modifier: 
     ) {
         Text(
             text = label,
-            color = if (active) Color(0xFF171A1F) else StudioColors.TextSecondary,
+            color = if (active) Color(0xFF101124) else StudioColors.TextSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold
         )

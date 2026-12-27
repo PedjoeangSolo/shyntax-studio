@@ -47,7 +47,7 @@ import studio.shyntax.soundcraft.model.effectParamSpecs
 import studio.shyntax.soundcraft.ui.theme.StudioColors
 
 /**
- * FL Studio Mobile-style right-side slide-out Instrument & FX Rack Drawer.
+ * right-side slide-out Instrument & FX Rack Drawer.
  * Gives live control over Rust MiniSynth/SuperSaw/3xOsc parameters AND stacked FX modules.
  */
 @Composable
@@ -92,7 +92,7 @@ fun FlRackDrawer(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "CHANNEL RACK",
-                    color = StudioColors.FlOrange,
+                    color = StudioColors.Accent,
                     fontSize = 8.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.sp
@@ -130,7 +130,7 @@ fun FlRackDrawer(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .background(StudioColors.BgSurface)
-                        .border(1.dp, StudioColors.FlOrange.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                        .border(1.dp, StudioColors.Accent.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -139,7 +139,7 @@ fun FlRackDrawer(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("SYNTH MODULE (RUST)", color = StudioColors.FlOrange, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("SYNTH MODULE (RUST)", color = StudioColors.Accent, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold)
                         Text(track.synthPreset.label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
 
@@ -153,14 +153,14 @@ fun FlRackDrawer(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(5.dp))
-                                    .background(if (sel) StudioColors.FlOrange else StudioColors.BgPanel)
-                                    .border(1.dp, if (sel) StudioColors.FlOrange else StudioColors.Border, RoundedCornerShape(5.dp))
+                                    .background(if (sel) StudioColors.Accent else StudioColors.BgPanel)
+                                    .border(1.dp, if (sel) StudioColors.Accent else StudioColors.Border, RoundedCornerShape(5.dp))
                                     .clickable { onChangePreset(track.id, p) }
                                     .padding(horizontal = 7.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = p.label,
-                                    color = if (sel) Color(0xFF1A0D02) else StudioColors.TextSecondary,
+                                    color = if (sel) Color(0xFF101124) else StudioColors.TextSecondary,
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -168,10 +168,10 @@ fun FlRackDrawer(
                         }
                     }
 
-                    RackSliderRow("Cutoff", track.synthCutoff, 0.05f..1f, "${(track.synthCutoff * 100).toInt()}%", StudioColors.FlOrange) { v ->
+                    RackSliderRow("Cutoff", track.synthCutoff, 0.05f..1f, "${(track.synthCutoff * 100).toInt()}%", StudioColors.Accent) { v ->
                         onUpdateTrack(track.id) { it.copy(synthCutoff = v) }
                     }
-                    RackSliderRow("Resonance", track.synthResonance, 0f..0.85f, "${(track.synthResonance * 100).toInt()}%", StudioColors.FlOrange) { v ->
+                    RackSliderRow("Resonance", track.synthResonance, 0f..0.85f, "${(track.synthResonance * 100).toInt()}%", StudioColors.Accent) { v ->
                         onUpdateTrack(track.id) { it.copy(synthResonance = v) }
                     }
                     RackSliderRow("Detune", track.synthDetune, 0f..1f, "${(track.synthDetune * 100).toInt()}%", StudioColors.NeonCyan) { v ->
@@ -198,7 +198,7 @@ fun FlRackDrawer(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(5.dp))
                                 .background(StudioColors.BgSurface)
-                                .border(1.dp, StudioColors.FlOrange.copy(alpha = 0.5f), RoundedCornerShape(5.dp))
+                                .border(1.dp, StudioColors.Accent.copy(alpha = 0.5f), RoundedCornerShape(5.dp))
                                 .clickable { onApplyFxPreset(track.id, preset) }
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {

@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import studio.shyntax.soundcraft.R
 import studio.shyntax.soundcraft.model.Session
-import studio.shyntax.soundcraft.model.WorkspaceTab
 import studio.shyntax.soundcraft.model.formatMinSecs
 import studio.shyntax.soundcraft.ui.theme.StudioColors
 
@@ -57,7 +56,6 @@ fun TransportBar(
     playheadBeat: Float,
     isPlaying: Boolean,
     isRecording: Boolean,
-    activeTab: WorkspaceTab,
     canUndo: Boolean,
     canRedo: Boolean,
     masterLevel: Float,
@@ -71,7 +69,6 @@ fun TransportBar(
     onToggleMetronome: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
-    onSelectTab: (WorkspaceTab) -> Unit,
     onToggleRack: () -> Unit,
     onToggleKeys: () -> Unit,
     onOpenSessions: () -> Unit,
@@ -89,7 +86,7 @@ fun TransportBar(
             .fillMaxWidth()
             .background(StudioColors.BgPanel)
     ) {
-        // Signature FL Orange top hairline accent
+        // Transport divider
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -129,7 +126,7 @@ fun TransportBar(
                     ) {
                         Text(
                             text = "SHYNTAX",
-                            color = StudioColors.FlOrange,
+                            color = StudioColors.Accent,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.8.sp,
@@ -139,19 +136,19 @@ fun TransportBar(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(
-                                    if (isRustActive) StudioColors.FlOrange.copy(alpha = 0.22f)
+                                    if (isRustActive) StudioColors.Accent.copy(alpha = 0.22f)
                                     else StudioColors.BgControl
                                 )
                                 .border(
                                     0.75.dp,
-                                    if (isRustActive) StudioColors.FlOrange else StudioColors.Border,
+                                    if (isRustActive) StudioColors.Accent else StudioColors.Border,
                                     RoundedCornerShape(3.dp)
                                 )
                                 .padding(horizontal = 4.dp, vertical = 0.5.dp)
                         ) {
                             Text(
                                 text = if (isRustActive) "RUST" else "JVM",
-                                color = if (isRustActive) StudioColors.FlOrange else StudioColors.TextMuted,
+                                color = if (isRustActive) StudioColors.Accent else StudioColors.TextMuted,
                                 fontSize = 7.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold
@@ -175,7 +172,7 @@ fun TransportBar(
                 )
             }
 
-            // FL Studio Mobile Flat-Bevel Transport Strip
+            // Playback controls
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -244,15 +241,15 @@ fun TransportBar(
                 TransportBtn(
                     icon = Icons.Default.Loop,
                     contentDescription = "Loop",
-                    tint = if (session.loopEnabled) StudioColors.FlOrange else StudioColors.TextMuted,
-                    bgColor = if (session.loopEnabled) StudioColors.FlOrange.copy(alpha = 0.16f) else Color.Transparent,
+                    tint = if (session.loopEnabled) StudioColors.Accent else StudioColors.TextMuted,
+                    bgColor = if (session.loopEnabled) StudioColors.Accent.copy(alpha = 0.16f) else Color.Transparent,
                     onClick = onToggleLoop
                 )
                 TransportBtn(
                     icon = Icons.Default.Timer,
                     contentDescription = "Metronome",
-                    tint = if (session.metronomeEnabled) StudioColors.FlOrange else StudioColors.TextMuted,
-                    bgColor = if (session.metronomeEnabled) StudioColors.FlOrange.copy(alpha = 0.16f) else Color.Transparent,
+                    tint = if (session.metronomeEnabled) StudioColors.Accent else StudioColors.TextMuted,
+                    bgColor = if (session.metronomeEnabled) StudioColors.Accent.copy(alpha = 0.16f) else Color.Transparent,
                     onClick = onToggleMetronome
                 )
             }
@@ -271,7 +268,7 @@ fun TransportBar(
                 Column(horizontalAlignment = Alignment.Start) {
                     Text(
                         text = "%03d:%02d:%02d".format(barNum, beatInBar, sixteenth),
-                        color = StudioColors.FlOrange,
+                        color = StudioColors.Accent,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold
@@ -302,36 +299,6 @@ fun TransportBar(
                         color = StudioColors.TextMuted,
                         fontSize = 7.5.sp
                     )
-                }
-            }
-
-            // FL Studio Mobile Workspace Tabs (Playlist / Step Seq / Piano Roll / Mixer / Samples)
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(StudioColors.BgCanvas)
-                    .border(1.dp, StudioColors.Border, RoundedCornerShape(8.dp))
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                WorkspaceTab.entries.forEach { tab ->
-                    val selected = tab == activeTab
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (selected) StudioColors.FlOrange else Color.Transparent)
-                            .clickable { onSelectTab(tab) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = tab.label,
-                            color = if (selected) Color(0xFF1A0D02) else StudioColors.TextSecondary,
-                            fontSize = 10.5.sp,
-                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                    }
                 }
             }
 
@@ -401,7 +368,7 @@ fun TransportBar(
                     modifier = Modifier
                         .clip(RoundedCornerShape(7.dp))
                         .background(StudioColors.BgControl)
-                        .border(1.dp, StudioColors.FlOrange.copy(alpha = 0.7f), RoundedCornerShape(7.dp))
+                        .border(1.dp, StudioColors.Accent.copy(alpha = 0.7f), RoundedCornerShape(7.dp))
                         .clickable(onClick = onOpenBounce)
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -410,12 +377,12 @@ fun TransportBar(
                     Icon(
                         imageVector = Icons.Default.FileDownload,
                         contentDescription = "Export WAV",
-                        tint = StudioColors.FlOrange,
+                        tint = StudioColors.Accent,
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
                         text = "WAV",
-                        color = StudioColors.FlOrange,
+                        color = StudioColors.Accent,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -442,10 +409,10 @@ private fun TogglePillButton(
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(7.dp))
-            .background(if (active) StudioColors.FlOrange.copy(alpha = 0.22f) else StudioColors.BgControl)
+            .background(if (active) StudioColors.Accent.copy(alpha = 0.22f) else StudioColors.BgControl)
             .border(
                 1.dp,
-                if (active) StudioColors.FlOrange else StudioColors.Border,
+                if (active) StudioColors.Accent else StudioColors.Border,
                 RoundedCornerShape(7.dp)
             )
             .clickable(onClick = onClick)
@@ -456,12 +423,12 @@ private fun TogglePillButton(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (active) StudioColors.FlOrange else StudioColors.TextSecondary,
+            tint = if (active) StudioColors.Accent else StudioColors.TextSecondary,
             modifier = Modifier.size(13.dp)
         )
         Text(
             text = label,
-            color = if (active) StudioColors.FlOrange else StudioColors.TextSecondary,
+            color = if (active) StudioColors.Accent else StudioColors.TextSecondary,
             fontSize = 9.5.sp,
             fontWeight = FontWeight.Bold
         )

@@ -7,64 +7,62 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /**
- * FL Studio Mobile-inspired dark graphite & signature FL Orange studio palette.
+ * Shyntax ink, sea glass and lilac palette.
  */
 object StudioColors {
-    val BgCanvas = Color(0xFF171A1F)
-    val BgPanel = Color(0xFF20242B)
-    val BgSurface = Color(0xFF272C35)
-    val BgElevated = Color(0xFF303641)
-    val BgControl = Color(0xFF2B313B)
-    val Border = Color(0xFF3A414E)
-    val BorderLight = Color(0xFF4F5869)
+    val BgCanvas = Color(0xFF101124)
+    val BgPanel = Color(0xFF191B34)
+    val BgSurface = Color(0xFF212442)
+    val BgElevated = Color(0xFF323659)
+    val BgControl = Color(0xFF2B2E4E)
+    val Border = Color(0xFF3C4063)
+    val BorderLight = Color(0xFF555B82)
 
     val TextPrimary = Color(0xFFF3F5F8)
     val TextSecondary = Color(0xFFB1B8C5)
-    val TextMuted = Color(0xFF778091)
+    val TextMuted = Color(0xFFA1A6C4)
 
-    // FL Studio signature accents
-    val FlOrange = Color(0xFFFF8A2B)
-    val FlOrangeDark = Color(0xFFD96410)
-    val FlStepSlate = Color(0xFF383F4B)
-    val FlStepMaroon = Color(0xFF4F2E37)
+    // Studio accents
+    val Accent = Color(0xFF74E6D1)
+    val AccentDark = Color(0xFF37988E)
 
     val NeonCyan = Color(0xFF38BDF8)
     val NeonBlue = Color(0xFF3B82F6)
     val NeonIndigo = Color(0xFF6366F1)
-    val NeonViolet = Color(0xFFFF8A2B) // Primary FL Orange highlight
+    val NeonViolet = Color(0xFFBEA6FF)
     val NeonMagenta = Color(0xFFEC4899)
 
-    val Teal = Color(0xFF34D399)
+    val Teal = Color(0xFF74E6D1)
     val TealDark = Color(0xFF059669)
-    val PlayGreen = Color(0xFF34D399)
+    val PlayGreen = Color(0xFF74E6D1)
     val RecordRed = Color(0xFFEF4444)
-    val SoloAmber = Color(0xFFFF8A2B)
+    val SoloAmber = Color(0xFFFFCA86)
     val MuteBlue = Color(0xFF38BDF8)
-    val MeterGreen = Color(0xFF34D399)
+    val MeterGreen = Color(0xFF74E6D1)
     val MeterYellow = Color(0xFFFBBF24)
     val MeterRed = Color(0xFFEF4444)
 
     val PrimaryGradient = Brush.horizontalGradient(
-        listOf(Color(0xFFFF8A2B), Color(0xFFFF6B35))
+        listOf(Color(0xFF74E6D1), Color(0xFFEB92BF))
     )
 
     val SmartToolBorderGradient = Brush.horizontalGradient(
-        listOf(Color(0xFFFF8A2B), Color(0xFFFBBF24))
+        listOf(Color(0xFF74E6D1), Color(0xFFFBBF24))
     )
 
     val PanelTopGlow = Brush.horizontalGradient(
         listOf(
             Color.Transparent,
-            Color(0xFFFF8A2B).copy(alpha = 0.7f),
-            Color(0xFF34D399).copy(alpha = 0.5f),
+            Color(0xFF74E6D1).copy(alpha = 0.7f),
+            Color(0xFF74E6D1).copy(alpha = 0.5f),
             Color.Transparent
         )
     )
 }
 
 private val StudioColorScheme = darkColorScheme(
-    primary = StudioColors.FlOrange,
-    onPrimary = Color(0xFF1A0D02),
+    primary = StudioColors.Accent,
+    onPrimary = Color(0xFF101124),
     secondary = StudioColors.PlayGreen,
     background = StudioColors.BgCanvas,
     onBackground = StudioColors.TextPrimary,
