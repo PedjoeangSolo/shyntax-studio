@@ -433,7 +433,8 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
 
     fun stretchAudio(trackId: String, clip: Clip, factor: Float) {
         val path = clip.audioFilePath ?: return
-        if (_uiState.value.stretching || !RustAudioBridge.isLoaded) return
+        if (_uiState.value.stretching) return
+        if (!RustAudioBridge.isLoaded) return showStatus("Mesin audio Rust belum aktif")
         val session = _uiState.value.session
         val duration = clip.lengthBeats * 60f / session.bpm
         if (duration > 120f) return showStatus("Pilih potongan maksimal 120 detik")
@@ -458,7 +459,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                showStatus("Stretch gagal. Gunakan WAV hingga 64 MiB dengan audio yang valid.")
+                showStatus("Stretch gagal. Periksa WAV (sumber ≤64 MiB, hasil ≤24 MiB).")
             } finally {
                 if (!saved) file.delete()
                 _uiState.update { it.copy(stretching = false) }
@@ -721,7 +722,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
             val s = _uiState.value.session
             val peaks = WavUtils.computePeaks(decoded.monoSamples, 96)
             val durSec = decoded.monoSamples.size.toFloat() / decoded.sampleRate.toFloat()
-            val lenBeats = ((durSec / 60f) * s.bpm).coerceAtLeast(0.5f)
+            val lenBeats = (durSec * s.bpm / 60f).coerceAtLeast(0.001f)
             val targetBeat = audioEngine.getPlayheadBeat()
             val audioTrack = s.tracks.firstOrNull { it.id == _uiState.value.selectedTrackId && it.type == TrackType.AUDIO }
                 ?: s.tracks.firstOrNull { it.type == TrackType.AUDIO }
@@ -789,8 +790,8 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
             val peaks = withContext(Dispatchers.IO) { WavUtils.computePeaksFromWavFile(file, 96) }
             withContext(Dispatchers.IO) { audioEngine.registerAudioFile(file.absolutePath) }
             val s = _uiState.value.session
-            val durSec = item.durationSec.coerceAtLeast(0.5f)
-            val lenBeats = ((durSec / 60f) * s.bpm).coerceAtLeast(4f)
+            val durSec = WavUtils.readWavInfo(file)?.durationSec ?: item.durationSec
+            val lenBeats = (durSec * s.bpm / 60f).coerceAtLeast(0.001f)
             val clip = Clip(
                 name = item.name,
                 startBeat = 0f,
@@ -842,7 +843,7 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
             val durSec = wavInfo?.durationSec ?: (((destFile.length() - 44L).coerceAtLeast(0L) / 2L).toFloat() / 44100f)
             withContext(Dispatchers.IO) { audioEngine.registerAudioFile(destFile.absolutePath) }
             val s = _uiState.value.session
-            val lenBeats = ((durSec / 60f) * s.bpm).coerceAtLeast(1f)
+            val lenBeats = (durSec * s.bpm / 60f).coerceAtLeast(0.001f)
             val audioTrack = s.tracks.firstOrNull { it.id == _uiState.value.selectedTrackId && it.type == TrackType.AUDIO }
                 ?: s.tracks.firstOrNull { it.type == TrackType.AUDIO }
 

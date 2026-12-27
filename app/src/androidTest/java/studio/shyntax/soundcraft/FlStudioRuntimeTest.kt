@@ -5,7 +5,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.lifecycle.ViewModelProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import studio.shyntax.soundcraft.data.SessionRepository
+import studio.shyntax.soundcraft.ui.DawViewModel
+import studio.shyntax.soundcraft.model.TrackType
+import studio.shyntax.soundcraft.model.WorkspaceTab
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,6 +25,52 @@ class FlStudioRuntimeTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun sliceStretchAndReopenAudio() {
+        val vm = composeRule.runOnIdle {
+            ViewModelProvider(composeRule.activity)[DawViewModel::class.java]
+        }
+        fun audio() = vm.uiState.value.session.tracks.first { it.type == TrackType.AUDIO }
+        composeRule.waitUntil(15000) { audio().clips.isNotEmpty() }
+        val original = audio().clips.first()
+        composeRule.runOnIdle { vm.selectClip(audio().id, original.id) }
+        fun press(text: String) {
+            composeRule.onNodeWithText(text).performScrollTo().performClick()
+        }
+        press("Shape")
+        press("Fade in")
+        press("Apply curves")
+        press("Shape")
+        press("Slice")
+        press("Slice  1 · 2 · 3 · 4")
+        composeRule.waitForIdle()
+        val slices = audio().clips
+        assertEquals(4, slices.size)
+        assertTrue(slices[1].sourceOffset > 0f)
+        assertEquals(0.25f, slices.first().levelCurve.last().y, 0.001f)
+
+        press("Shape")
+        press("Stretch")
+        press("0.5×")
+        press("Stretch 50%")
+        composeRule.waitUntil(30000) { vm.uiState.value.activeTab == WorkspaceTab.EDIT }
+        val rendered = audio().clips.first()
+        assertEquals(original.lengthBeats / 8f, rendered.lengthBeats, 0.0001f)
+        assertTrue(rendered.audioFilePath != original.audioFilePath)
+        val repo = SessionRepository(composeRule.activity.applicationContext)
+        val saved = repo.saveSession(vm.uiState.value.session.copy(name = "test-" + java.util.UUID.randomUUID()))
+        try {
+            val loaded = requireNotNull(repo.loadSession(saved.name))
+            assertEquals(audio().clips, loaded.tracks.first { it.type == TrackType.AUDIO }.clips)
+        } finally {
+            saved.delete()
+        }
+        composeRule.runOnIdle { vm.undo() }
+        assertEquals(slices, audio().clips)
+        composeRule.runOnIdle { vm.redo() }
+        assertEquals(rendered, audio().clips.first())
+    }
 
     @Test
     fun mainActivityNavigatesStudioAndAppliesAutomation() {

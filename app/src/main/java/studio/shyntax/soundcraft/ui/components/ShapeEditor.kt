@@ -155,6 +155,12 @@ fun ShapeEditor(vm: DawViewModel, track: Track?, clip: Clip?, busy: Boolean) {
                     drawLine(Ink.NeonViolet.copy(alpha = if (editingCurve) 0.35f else 0.95f),
                         Offset(x, h/2 - amplitude), Offset(x, h/2 + amplitude), dx * 0.72f)
                 }
+                if (slicing) {
+                    for (part in order.distinct()) {
+                        drawRect(Ink.Teal.copy(alpha = 0.22f), Offset(w * part / count, 0f),
+                            androidx.compose.ui.geometry.Size(w / count, h))
+                    }
+                }
                 if (editingCurve) {
                     fun position(p: Knot) = Offset(p.x * w, (1f - p.y) * h)
                     curve.zipWithNext { a, b -> drawLine(Ink.Teal, position(a), position(b), 3.dp.toPx()) }
@@ -186,14 +192,18 @@ fun ShapeEditor(vm: DawViewModel, track: Track?, clip: Clip?, busy: Boolean) {
                         for (factor in listOf(0.5f, 1f, 1.5f, 2f)) {
                             Action("$factor×", ratio == factor) { ratio = factor }
                         }
-                        Action(if (busy) "Memproses…" else "Stretch ${(ratio * 100).roundToInt()}%", true) {
-                            if (!busy && ratio != 1f) vm.stretchAudio(track.id, clip, ratio)
+                        if (busy || ratio == 1f) {
+                            Text(if (busy) "Memproses…" else "100% • Asli", color = Ink.TextSecondary, fontSize = 12.sp)
+                        } else {
+                            Action("Stretch ${(ratio * 100).roundToInt()}%", true) {
+                                vm.stretchAudio(track.id, clip, ratio)
+                            }
                         }
                     }
                     else -> {
                         Action("Reset") { setCurve(emptyList()) }
-                        Action("Fade in") { setCurve(listOf(Knot(0f, 0f), Knot(1f, 1f))) }
-                        Action("Fade out") { setCurve(listOf(Knot(0f, 1f), Knot(1f, 0f))) }
+                        Action(if (volume) "Fade in" else "L → R") { setCurve(listOf(Knot(0f, 0f), Knot(1f, 1f))) }
+                        Action(if (volume) "Fade out" else "R → L") { setCurve(listOf(Knot(0f, 1f), Knot(1f, 0f))) }
                         Action("Apply curves", true) {
                             vm.applyClipEdit(track.id, clip, listOf(clip.copy(levelCurve = level, panCurve = pan)))
                         }

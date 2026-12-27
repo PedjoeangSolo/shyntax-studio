@@ -4,6 +4,8 @@ use std::fs::File;
 use std::io::{BufWriter, Read, Write};
 use std::path::Path;
 
+pub const MAX_PLAYBACK_BYTES: usize = 24 * 1024 * 1024;
+
 #[derive(Clone, Debug)]
 pub struct DecodedAudio {
     pub sample_rate: u32,
@@ -82,10 +84,18 @@ pub fn read_wav_mono(path: &Path) -> Option<DecodedAudio> {
 }
 
 pub fn write_stereo_wav_16(path: &Path, sample_rate: u32, left: &[f32], right: &[f32]) -> std::io::Result<()> {
-    let frames = left.len().min(right.len());
-    let channels: u16 = 2;
+    write_pcm_16(path, sample_rate, left, Some(right))
+}
+
+pub fn write_mono_wav_16(path: &Path, sample_rate: u32, samples: &[f32]) -> std::io::Result<()> {
+    write_pcm_16(path, sample_rate, samples, None)
+}
+
+fn write_pcm_16(path: &Path, sample_rate: u32, left: &[f32], right: Option<&[f32]>) -> std::io::Result<()> {
+    let frames = right.map_or(left.len(), |r| left.len().min(r.len()));
+    let channels: u16 = if right.is_some() { 2 } else { 1 };
     let byte_rate = sample_rate * (channels as u32) * 2;
-    let data_size = (frames * 4) as u32;
+    let data_size = frames as u32 * channels as u32 * 2;
 
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
@@ -109,9 +119,11 @@ pub fn write_stereo_wav_16(path: &Path, sample_rate: u32, left: &[f32], right: &
 
     for i in 0..frames {
         let sl = (left[i].clamp(-1.0, 1.0) * 32767.0) as i16;
-        let sr = (right[i].clamp(-1.0, 1.0) * 32767.0) as i16;
         w.write_all(&sl.to_le_bytes())?;
-        w.write_all(&sr.to_le_bytes())?;
+        if let Some(right) = right {
+            let sr = (right[i].clamp(-1.0, 1.0) * 32767.0) as i16;
+            w.write_all(&sr.to_le_bytes())?;
+        }
     }
     w.flush()
 }

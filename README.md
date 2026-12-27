@@ -8,7 +8,7 @@ Pilih klip di Arrange dan buka Shape. Ketuk dua kali klip audio untuk langsung m
 
 - **Volume dan Pan**. Ketuk grafik untuk menambah atau mengganti titik pada grid 1/32 panjang klip. Tekan lama untuk menghapus titik interior. Apply curves menyimpan kedua kurva. Perubahan mengikuti panjang klip dan mengatur hasil track sesudah efek, termasuk semua suara yang tumpang tindih pada track itu. Dua kurva aktif pada posisi yang sama dikalikan.
 - **Slice**. Pilih 2, 4, 8, atau 16 bagian. Ketuk segmen untuk menentukan urutan, termasuk pengulangan. Posisi yang belum diisi mengikuti urutan asal. Tombol Slice menampilkan urutan hasil dan membagi klip secara nondestruktif.
-- **Stretch**. Pilih durasi 50–200% dan tekan Stretch. Rust memproses audio mono dengan WSOLA di luar thread playback dan menulis WAV baru. Batas durasi sumber 120 detik dan ukuran file 64 MiB. Transien atau materi kompleks bisa mengalami artefak. Klip lain tetap pada posisinya.
+- **Stretch**. Pilih durasi 50–200% dan tekan Stretch. Rust memproses audio mono dengan WSOLA di luar thread playback dan menulis WAV baru. Batas durasi sumber 120 detik dengan ukuran sumber maksimum 64 MiB dan hasil maksimum 24 MiB sesuai batas playback. Transien atau materi kompleks bisa mengalami artefak. Klip lain tetap pada posisinya.
 - Terapkan satu operasi sebelum beralih atau meninggalkan editor. Undo dan Redo tersedia pada transport. Simpan sesi untuk membuka ulang kurva dan posisi sampel. Pertahankan berkas WAV sumber dan hasil stretch.
 
 ## Modulasi stereo

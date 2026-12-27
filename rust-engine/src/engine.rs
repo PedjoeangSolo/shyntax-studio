@@ -135,7 +135,7 @@ impl DawEngine {
         }
         let p = Path::new(path);
         if let Ok(meta) = std::fs::metadata(p) {
-            if meta.len() > 24 * 1024 * 1024 {
+            if meta.len() > crate::wav::MAX_PLAYBACK_BYTES as u64 {
                 return false;
             }
         }
