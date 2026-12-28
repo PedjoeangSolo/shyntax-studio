@@ -597,6 +597,7 @@ private fun TimelineClipBlock(
     var actions by remember(clip.id) { mutableStateOf(false) }
     val length = clip.lengthBeats.coerceAtLeast(0.001f)
     Box(Modifier.offset(x = (clip.startBeat * pixelsPerBeat).dp, y = 2.dp)
+        .testTag("timeline-${clip.id}")
         .width((length * pixelsPerBeat - 1.5f).coerceAtLeast(2f).dp)
         .height(TRACK_ROW_HEIGHT - 4.dp)
         .clip(RoundedCornerShape(4.dp))

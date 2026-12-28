@@ -129,7 +129,7 @@ class FlStudioRuntimeTest {
         composeRule.onNodeWithText("Mute").performClick()
         composeRule.onNodeWithContentDescription("Channel Drums").performClick()
         composeRule.onNodeWithText("Unmute").performClick()
-        composeRule.onNodeWithText("Beat A").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("timeline-clip-drum-1").performTouchInput { longClick() }
         composeRule.onNodeWithText("Loop clip").performClick()
         val state = composeRule.runOnIdle {
             ViewModelProvider(composeRule.activity)[DawViewModel::class.java].uiState.value
