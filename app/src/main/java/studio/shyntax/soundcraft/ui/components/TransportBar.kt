@@ -65,15 +65,15 @@ fun TransportBar(
             horizontalArrangement = Arrangement.SpaceEvenly) {
             if (showProject) {
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onOpenSessions).padding(horizontal = 8.dp, vertical = 6.dp)) {
+                    .clickable(onClick = onOpenSessions).padding(horizontal = 8.dp, vertical = 2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("SHYNTAX", color = Ink.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("SHYNTAX", color = Ink.Accent, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold)
                         if (regular) {
                             Text(if (isRustActive) "RUST" else "JVM", Modifier.padding(start = 6.dp),
-                                color = Ink.NeonViolet, fontSize = 9.sp)
+                                color = Ink.NeonViolet, fontSize = 9.sp, lineHeight = 14.sp)
                         }
                     }
-                    Text(session.name, color = Ink.TextPrimary, fontSize = 13.sp, maxLines = 1,
+                    Text(session.name, color = Ink.TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                 }
             }
