@@ -60,14 +60,14 @@ fun TransportBar(
         val regular = maxWidth >= 568.dp
         val showLoop = maxWidth >= 470.dp
         val showProject = maxWidth >= 380.dp
-        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 6.dp),
+        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly) {
             if (showProject) {
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onOpenSessions).padding(horizontal = 8.dp, vertical = 6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("SHYNTAX", color = Ink.Teal, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("SHYNTAX", color = Ink.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         if (regular) {
                             Text(if (isRustActive) "RUST" else "JVM", Modifier.padding(start = 6.dp),
                                 color = Ink.NeonViolet, fontSize = 9.sp)
@@ -81,7 +81,7 @@ fun TransportBar(
                 Control(Icons.Rounded.Undo, "Undo", onUndo, enabled = canUndo)
                 Control(Icons.Rounded.Redo, "Redo", onRedo, enabled = canRedo)
             }
-            Control(Icons.Rounded.Stop, "Stop", onStop)
+            Control(Icons.Rounded.SkipPrevious, "Stop", onStop)
             Control(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 if (isPlaying) "Pause" else "Play", onPlayPause, highlighted = true)
             Control(Icons.Rounded.FiberManualRecord, "Record", onRecord, isRecording, Ink.RecordRed)
@@ -91,7 +91,7 @@ fun TransportBar(
                 .background(Ink.BgCanvas).clickable(onClick = onOpenTempo),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
-                Text(position, color = Ink.Teal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(position, color = Ink.Accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text("${session.bpm.toInt()} BPM", color = Ink.TextSecondary, fontSize = 11.sp)
             }
             if (regular) {
@@ -103,7 +103,7 @@ fun TransportBar(
                 .clip(CircleShape).background(Ink.BgControl)) {
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .fillMaxHeight(masterLevel.coerceIn(0f, 1f))
-                    .background(if (masterLevel >= 1f) Ink.RecordRed else Ink.Teal))
+                    .background(if (masterLevel >= 1f) Ink.RecordRed else Ink.Accent))
             }
             Box {
                 Control(Icons.Rounded.MoreVert, "More", { expanded = true })
@@ -136,7 +136,7 @@ fun TransportBar(
 @Composable
 private fun Control(
     icon: ImageVector, label: String, action: () -> Unit,
-    highlighted: Boolean = false, accent: Color = Ink.Teal, enabled: Boolean = true
+    highlighted: Boolean = false, accent: Color = Ink.Accent, enabled: Boolean = true
 ) {
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, onClick = action)
         .padding(3.dp).clip(CircleShape).background(if (highlighted) accent else Color.Transparent),

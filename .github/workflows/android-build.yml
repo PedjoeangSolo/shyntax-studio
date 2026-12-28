@@ -137,6 +137,7 @@ jobs:
             ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.captureStudio=true --no-daemon
             adb pull /data/local/tmp/shyntax-arrange.png emulator-screen.png
             adb pull /data/local/tmp/shyntax-output.png emulator-output.png
+            adb pull /data/local/tmp/shyntax-performance.png emulator-performance.png
             adb pull /data/local/tmp/shyntax-curve.png emulator-curve.png
             adb pull /data/local/tmp/shyntax-slice.png emulator-slice.png
             adb logcat -d -t 400 > emulator-logcat.txt

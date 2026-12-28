@@ -55,7 +55,7 @@ data class DawUiState(
     val isRecording: Boolean = false,
     val editMode: EditMode = EditMode.GRID,
     val editTool: EditTool = EditTool.SMART,
-    val pixelsPerBeat: Float = 56f,
+    val pixelsPerBeat: Float = 30f,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val showNewTrackDialog: Boolean = false,
@@ -238,6 +238,13 @@ class DawViewModel(application: Application) : AndroidViewModel(application) {
             beat.coerceAtLeast(0f)
         }
         audioEngine.seekTo(snapped)
+    }
+
+    fun setLoopRange(start: Float, end: Float) {
+        if (start < 0f || end <= start) return
+        val session = _uiState.value.session
+        commitSession(session.copy(loopEnabled = true, loopStartBeat = start, loopEndBeat = end))
+        audioEngine.seekTo(start)
     }
 
     fun toggleLoop() {

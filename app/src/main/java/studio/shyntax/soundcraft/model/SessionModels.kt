@@ -50,7 +50,7 @@ enum class EditTool(val label: String) {
 }
 
 enum class WorkspaceTab(val label: String) {
-    EDIT("Arrange"),
+    EDIT("Playlist"),
     SHAPE("Shape"),
     DRUMS("Step Seq"),
     PIANO("Piano Roll"),
@@ -249,14 +249,8 @@ data class Session(
 
 object TrackPalette {
     val colors: List<Long> = listOf(
-        0xFF2DD4BF, // FL Mint / Teal
-        0xFFEB92BF, // Rose (Drums)
-        0xFFC0A6FF, // Lavender / Amber (Lead)
-        0xFF8B5CF6, // FL Violet (Bass)
-        0xFF38BDF8, // FL Sky Cyan (Audio)
-        0xFF74E6D1, // FL Emerald (Loops)
-        0xFFEC4899, // FL Rose
-        0xFF60A5FA  // FL Blue
+        0xFF62D7D0, 0xFFB5E962, 0xFFFFBB56, 0xFFFF8075,
+        0xFF6DC2FF, 0xFFBAA1FF, 0xFFFF82B3, 0xFF90A8FF
     )
 }
 

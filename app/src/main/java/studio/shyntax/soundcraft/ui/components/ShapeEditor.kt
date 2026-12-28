@@ -4,9 +4,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -26,38 +23,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
-fun StudioRail(active: WorkspaceTab, select: (WorkspaceTab) -> Unit) {
-    Column(
-        Modifier.width(80.dp).fillMaxHeight().background(Ink.BgPanel)
-            .verticalScroll(rememberScrollState()).padding(5.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        WorkspaceTab.entries.forEach { tab ->
-            val icon = when (tab) {
-                WorkspaceTab.EDIT -> Icons.Rounded.ViewTimeline
-                WorkspaceTab.SHAPE -> Icons.Rounded.Gesture
-                WorkspaceTab.DRUMS -> Icons.Rounded.GridView
-                WorkspaceTab.PIANO -> Icons.Rounded.Piano
-                WorkspaceTab.MIX -> Icons.Rounded.Tune
-                WorkspaceTab.LIBRARY -> Icons.Rounded.LibraryMusic
-            }
-            val selected = active == tab
-            val color = if (selected) Ink.BgCanvas else Ink.TextSecondary
-            Column(
-                Modifier.fillMaxWidth().height(47.dp).clip(RoundedCornerShape(14.dp))
-                    .background(if (selected) Ink.Teal else Ink.BgPanel)
-                    .clickable { select(tab) },
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(icon, null, Modifier.size(20.dp), tint = color)
-                Text(tab.label, color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
 private fun Action(label: String, selected: Boolean = false, click: () -> Unit) {
     Box(Modifier.clip(RoundedCornerShape(12.dp))
         .background(if (selected) Ink.Teal else Ink.BgElevated)
@@ -73,7 +38,7 @@ private enum class Tool { Volume, Pan, Slice, Stretch }
 fun ShapeEditor(vm: DawViewModel, track: Track?, clip: Clip?, busy: Boolean) {
     if (track == null || clip == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Action("Pilih klip di Arrange", true) { vm.selectTab(WorkspaceTab.EDIT) }
+            Action("Pilih klip di Playlist", true) { vm.selectTab(WorkspaceTab.EDIT) }
         }
         return
     }

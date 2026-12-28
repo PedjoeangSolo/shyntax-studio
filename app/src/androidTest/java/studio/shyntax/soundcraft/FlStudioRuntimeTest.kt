@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -120,7 +121,20 @@ class FlStudioRuntimeTest {
         assertTrue("Rust engine library must be active inside MainActivity", RustAudioBridge.isLoaded)
 
         composeRule.onNodeWithText("RUST").assertExists()
-        composeRule.onNodeWithText("Arrange").assertExists()
+        composeRule.onNodeWithText("Playlist").assertExists()
+        composeRule.onNodeWithText("Tools").performClick()
+        composeRule.onNodeWithText("Draw").assertExists()
+        composeRule.onNodeWithText("Tools").performClick()
+        composeRule.onNodeWithContentDescription("Channel Drums").performClick()
+        composeRule.onNodeWithText("Mute").performClick()
+        composeRule.onNodeWithContentDescription("Channel Drums").performClick()
+        composeRule.onNodeWithText("Unmute").performClick()
+        composeRule.onNodeWithText("Beat A").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Loop clip").performClick()
+        val state = composeRule.runOnIdle {
+            ViewModelProvider(composeRule.activity)[DawViewModel::class.java].uiState.value
+        }
+        assertEquals(8f, state.session.loopEndBeat, 0.001f)
 
         composeRule.onNodeWithText("Shape").performScrollTo().performClick()
         composeRule.onNodeWithText("Fade in").performScrollTo().performClick()
@@ -141,14 +155,16 @@ class FlStudioRuntimeTest {
         composeRule.onNodeWithText("Samples").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Arrange").performScrollTo().performClick()
+        composeRule.onNodeWithText("Playlist").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithContentDescription("RACK").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("CHANNEL RACK").assertExists()
+        composeRule.onNodeWithContentDescription("RACK").performClick()
 
         composeRule.onNodeWithContentDescription("KEYS").performClick()
+        captureScreen("shyntax-performance")
         composeRule.waitForIdle()
     }
 }

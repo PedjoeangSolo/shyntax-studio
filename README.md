@@ -4,14 +4,17 @@ Aplikasi Digital Audio Workstation (DAW) Android yang dibangun dengan arsitektur
 
 ## Pemutaran dan navigasi
 
-- Cubit dua jari di timeline Arrange untuk mengubah skala horizontal. Tombol zoom tetap tersedia di toolbar.
+- Ketuk ikon track untuk mute, solo atau arm rekaman. Geser fader di bawah nama track untuk mengatur volume.
+- Ketuk klip untuk memilihnya, ketuk dua kali untuk membuka editor, atau tahan untuk mengulang, menyalin, atau menghapus klip. Not piano, langkah drum dan gelombang audio tampil sesuai isi klip.
+- Ketuk penggaris untuk berpindah posisi. Tahan lalu seret untuk memilih rentang loop. Buka **Tools** untuk Snap, Draw, Slice, Delete dan Import. Tekan **+** untuk menambah track.
+- Cubit dua jari di timeline Playlist untuk mengubah skala horizontal. Tombol zoom tetap tersedia di toolbar.
 - Transport bawah menyesuaikan lebar layar. Buka menu tiga titik untuk proyek, ekspor, kontrol tambahan dan statistik output. Indikator audio gaps menghitung kekurangan data antrean dan xrun perangkat sejak stream dibuka. Nilai ini bukan pengukuran latensi.
 - AAudio meminta mode low latency dengan dua blok antrean awal. Jika terjadi kekurangan data, antrean dapat bertambah hingga empat blok. Callback Rust hanya membaca antrean atomik dan mengisi bagian kosong dengan nol. Worker render terpisah masih menggunakan mutex untuk sinkronisasi data proyek. AudioTrack menangani perangkat yang gagal membuka AAudio atau kehilangan stream.
 - Impor mempertahankan kanal kiri dan kanan untuk preview, timeline, stretch, serta ekspor WAV. Rekaman mikrofon tetap mono. Audio multikanal menggunakan dua kanal pertama. Batas pemutaran 24 MiB dihitung dari WAV hasil decode.
 
 ## Shape
 
-Pilih klip di Arrange dan buka Shape. Ketuk dua kali klip audio untuk langsung membuka editor.
+Pilih klip di Playlist dan buka Shape. Ketuk dua kali klip audio untuk langsung membuka editor.
 
 - **Volume dan Pan**. Ketuk grafik untuk menambah atau mengganti titik pada grid 1/32 panjang klip. Tekan lama untuk menghapus titik interior. Apply curves menyimpan kedua kurva. Perubahan mengikuti panjang klip dan mengatur hasil track sesudah efek, termasuk semua suara yang tumpang tindih pada track itu. Dua kurva aktif pada posisi yang sama dikalikan.
 - **Slice**. Pilih 2, 4, 8, atau 16 bagian. Ketuk segmen untuk menentukan urutan, termasuk pengulangan. Posisi yang belum diisi mengikuti urutan asal. Tombol Slice menampilkan urutan hasil dan membagi klip secara nondestruktif.
@@ -41,12 +44,12 @@ Menangani seluruh pemrosesan audio real-time dan offline tanpa garbage-collectio
 - **Resampling & Offline WAV Bounce:** Linear-interpolated resampling untuk audio clip & WAV preview + offline 16-bit stereo WAV bounce lock-free (tidak memblokir audio thread).
 
 ### 2. Kotlin + Jetpack Compose (`app/`)
-Navigasi Shyntax di kiri, kontrol transport di bawah, dengan latar nila serta aksen mint dan lavender.
-- **Bottom Transport Bar:** Badge status engine `RUST`, Play/Stop/Record/Loop/Metronome, posisi bar dan beat + BPM, tab **Arrange / Shape / Step Seq / Piano Roll / Mixer / Samples**, Undo/Redo, tombol toggle **RACK** & **KEYS**, VU meter, dan export **WAV**.
+Tab editor di atas, transport di bawah, dan track berwarna di atas latar grafit.
+- **Bottom Transport Bar:** Badge status engine `RUST`, Play/Stop/Record/Loop/Metronome, posisi bar dan beat + BPM, tab **Playlist / Shape / Step Seq / Piano Roll / Mixer / Samples**, Undo/Redo, tombol toggle **RACK** & **KEYS**, VU meter, dan export **WAV**.
 - **Right-Side Channel Rack Drawer (`RACK`):** Panel untuk memilih preset synth, mengatur knob `Cutoff / Resonance / Detune / Attack / Release` secara live, serta mengelola stack FX (tambah, bypass, preset 1-tap, parameter).
 - **Bottom Performance Dock (`KEYS`):** Dock bawah yang bisa dibuka/tutup — otomatis menampilkan **keyboard piano 2 oktaf** (`Oct -` / `Oct +`) untuk track Instrument atau **8 MPC Live Drum Pads** untuk track Drum.
 - **Step Sequencer:** 16 langkah dengan warna per instrumen, slider **Swing** real-time, 5 preset groove (`Basic`, `House`, `Trap`, `EDM`, `Boom-Bap`), dan 2×4 Live Pads.
-- **Arrange, Piano Roll, Mixer & Samples:** Multitrack timeline dengan waveform preview, vertical console faders + LED meters, Piano Roll sentuh, 40 sample/loop WAV offline (`scripts/generate_audio_library.py`), rekaman mikrofon streaming langsung ke disk, serta import MP3/M4A/AAC/OGG/FLAC/WAV via `MediaExtractor` + `MediaCodec`.
+- **Playlist, Piano Roll, Mixer & Samples:** Multitrack timeline dengan waveform preview, vertical console faders + LED meters, Piano Roll sentuh, 40 sample/loop WAV offline (`scripts/generate_audio_library.py`), rekaman mikrofon streaming langsung ke disk, serta import MP3/M4A/AAC/OGG/FLAC/WAV via `MediaExtractor` + `MediaCodec`.
 
 ## Build & Tes Lokal
 

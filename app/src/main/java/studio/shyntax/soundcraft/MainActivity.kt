@@ -34,7 +34,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import studio.shyntax.soundcraft.ui.components.StudioRail
+import studio.shyntax.soundcraft.ui.components.WorkspaceTabs
 import studio.shyntax.soundcraft.ui.components.ShapeEditor
 import studio.shyntax.soundcraft.model.TrackType
 import studio.shyntax.soundcraft.model.WorkspaceTab
@@ -124,12 +124,12 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
             .safeDrawingPadding()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
+            WorkspaceTabs(state.activeTab, vm::selectTab)
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                StudioRail(state.activeTab, vm::selectTab)
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -157,6 +157,7 @@ private fun SoundCraftApp(vm: DawViewModel = viewModel()) {
                                 }
                             },
                             onSeekBeat = { vm.seekToBeat(it) },
+                            onLoopRange = vm::setLoopRange,
                             onToggleMute = { tid -> vm.updateTrack(tid) { it.copy(muted = !it.muted) } },
                             onToggleSolo = { tid -> vm.updateTrack(tid) { it.copy(solo = !it.solo) } },
                             onToggleRec = { tid -> vm.updateTrack(tid) { it.copy(recordEnabled = !it.recordEnabled) } },
